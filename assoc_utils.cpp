@@ -1361,23 +1361,25 @@ bool ind_assoc_input::load_pheno_cov_matrices(const char* phef, const char* phen
     // sees a missing value.
     if ( drop_missing_pheno_samples && pheno_matrix.has_missing ) {
         const int32_t n_traits = (int32_t)pheno_matrix.pheno_ids.size();
-        if ( n_traits > 1 ) {
+        if ( n_traits > 1 && !drop_missing_pheno_complete_case ) {
             error("The phenotype matrix has missing values across %d traits. Missing phenotype values are allowed only when a single trait is tested (all traits must share the same samples); run each trait separately", n_traits);
         }
         std::set<std::string> missing_ids;
         for(int32_t i = 0; i < (int32_t)pheno_matrix.samp_ids.size(); ++i) {
-            if ( !pheno_matrix.pheno_mask(i, 0) ) missing_ids.insert(pheno_matrix.samp_ids[i]);
+            if ( !pheno_matrix.pheno_mask.row(i).all() ) missing_ids.insert(pheno_matrix.samp_ids[i]); // any tested trait missing
         }
         std::vector<std::string> kept_ids;
         kept_ids.reserve(overlapping_sample_ids.size());
         for(const std::string& id : overlapping_sample_ids) {
             if ( missing_ids.find(id) == missing_ids.end() ) kept_ids.push_back(id);
         }
+        std::string trait_label = pheno_matrix.pheno_ids[0];
+        for(int32_t t = 1; t < n_traits; ++t) trait_label += "," + pheno_matrix.pheno_ids[t];
         notice("Trait %s: %zu of %zu overlapping samples have a missing phenotype and are excluded; analyzing %zu samples",
-               pheno_matrix.pheno_ids[0].c_str(), overlapping_sample_ids.size() - kept_ids.size(),
+               trait_label.c_str(), overlapping_sample_ids.size() - kept_ids.size(),
                overlapping_sample_ids.size(), kept_ids.size());
         if ( kept_ids.empty() ) {
-            error("No overlapping samples have an observed value for trait %s", pheno_matrix.pheno_ids[0].c_str());
+            error("No overlapping samples have an observed value for trait %s", trait_label.c_str());
         }
         overlapping_sample_ids.swap(kept_ids);
     }

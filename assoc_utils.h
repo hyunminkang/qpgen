@@ -208,6 +208,10 @@ public:
     // all traits must share one sample set. Off by default (other commands keep
     // their own missing-value handling).
     bool drop_missing_pheno_samples;
+    // With several traits, analyze the complete cases (samples observed for every
+    // tested trait) instead of raising an error; all traits then still share one
+    // sample set. Used by region-assoc-twotraits.
+    bool drop_missing_pheno_complete_case;
 
     ind_assoc_input() {
         table_delim = '\t';
@@ -217,6 +221,7 @@ public:
         rint_before_adj = false;
         rint_after_adj = false;
         drop_missing_pheno_samples = false;
+        drop_missing_pheno_complete_case = false;
         loco_kind = LOCO_ANY;
         subset_pheno_drop_absent = false;
         geno_chunk_done = false;
@@ -235,7 +240,10 @@ public:
     }
     void set_rint_before_adj(bool val) { rint_before_adj = val; }
     void set_rint_after_adj(bool val) { rint_after_adj = val; }
-    void set_drop_missing_pheno_samples(bool val) { drop_missing_pheno_samples = val; }
+    void set_drop_missing_pheno_samples(bool val, bool complete_case = false) {
+        drop_missing_pheno_samples = val;
+        drop_missing_pheno_complete_case = complete_case;
+    }
 
     // Enable LOCO adjustment. Must be called before the phenotype matrix is loaded.
     // locof: a REGENIE .loco file (header starting with FID_IID) when a single trait is tested,

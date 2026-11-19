@@ -81,6 +81,7 @@ set(APP_FILES
     cmd_rect_assoc.cpp
     cmd_match_prs_pheno.cpp
     cmd_region_assoc.cpp
+    cmd_region_assoc_twotraits.cpp
 )
 
 set(SOURCE_FILES
