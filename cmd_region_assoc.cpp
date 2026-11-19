@@ -156,6 +156,9 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
     if ( !cov_names.empty() && covf.empty() ) {
         error("--cov-names requires --cov");
     }
+    if ( unmappable_effects != "none" && unmappable_effects != "inf" && unmappable_effects != "ash" ) {
+        error("--unmappable-effects must be 'none', 'inf', or 'ash' (got '%s')", unmappable_effects.c_str());
+    }
 
     // must precede the first BLAS call (Accelerate reads its setting once)
     if ( n_threads > 0 && !blas_threads::set_threads(n_threads) )
@@ -471,9 +474,6 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
                     error("--ash-fix-pi (K=%d) and --ash-fix-sa2 (K=%d) must have the same length",
                           (int)sopt.ash_fix_pi.size(), (int)sopt.ash_fix_sa2.size());
                 }
-            }
-            else if ( unmappable_effects != "none" ) {
-                error("--unmappable-effects must be 'none', 'inf', or 'ash' (got '%s')", unmappable_effects.c_str());
             }
             const bool has_theta = run_inf || run_ash;
 
