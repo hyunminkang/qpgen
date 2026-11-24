@@ -161,6 +161,7 @@ public:
 
     // LOCO adjustment using REGENIE step-1 predictions (optional)
     std::string loco_file;  // REGENIE .loco file (single trait) or *_pred.list file (TRAIT PATH per line)
+    std::map<std::string, std::string> loco_trait_files; // trait ID -> .loco file (set_loco_trait_files)
     int32_t loco_kind;      // expected kind of loco_file: LOCO_ANY, LOCO_SINGLE or LOCO_PRED_LIST
     // chromosome whose leave-one-chromosome-out predictions are subtracted at load time; empty
     // for per-chromosome mode, where apply_loco_chrom() is called before each chromosome's tests
@@ -261,7 +262,17 @@ public:
         loco_chrom = ( chrom == NULL ) ? "" : chrom;
         loco_kind = kind;
     }
-    bool use_loco() const { return !loco_file.empty(); }
+    // One .loco file per trait, keyed by trait ID (alternative to a *_pred.list file; every
+    // tested trait must have an entry). Used by region-assoc-twotraits --loco1/--loco2.
+    void set_loco_trait_files(const std::map<std::string, std::string>& trait2path, const char* chrom) {
+        if ( is_pheno_loaded() ) {
+            error("Cannot set LOCO files after the phenotype matrix is loaded");
+        }
+        loco_trait_files = trait2path;
+        loco_file.clear();
+        loco_chrom = ( chrom == NULL ) ? "" : chrom;
+    }
+    bool use_loco() const { return !loco_file.empty() || !loco_trait_files.empty(); }
     // Sets pheno_matrix to the LOCO-adjusted phenotype for chromosome chrom (and RINT after it
     // with --rint-after-adj), from the covariate-adjusted phenotype kept at load time. Reads the
     // predictions of chrom when they are not already loaded. No-op when chrom is already applied.

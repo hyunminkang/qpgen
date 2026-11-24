@@ -1404,7 +1404,18 @@ bool ind_assoc_input::load_pheno_cov_matrices(const char* phef, const char* phen
     loco_applied_chrom.clear();
     loco_chroms_seen.clear();
     if ( use_loco() ) {
-        loco_paths = resolve_loco_files(loco_file, pheno_matrix.pheno_ids, loco_kind);
+        if ( !loco_trait_files.empty() ) { // one .loco file per trait
+            loco_paths.clear();
+            for(const std::string& pid : pheno_matrix.pheno_ids) {
+                std::map<std::string, std::string>::const_iterator it = loco_trait_files.find(pid);
+                if ( it == loco_trait_files.end() ) error("No .loco file was given for trait %s", pid.c_str());
+                // each must be a single .loco file (header FID_IID)
+                loco_paths.push_back(resolve_loco_files(it->second, std::vector<std::string>(1, pid), LOCO_SINGLE)[0]);
+            }
+        }
+        else {
+            loco_paths = resolve_loco_files(loco_file, pheno_matrix.pheno_ids, loco_kind);
+        }
         loco_rows.resize(loco_paths.size());
         for(size_t k = 0; k < loco_paths.size(); ++k) {
             if ( !loco_chrom.empty() ) {

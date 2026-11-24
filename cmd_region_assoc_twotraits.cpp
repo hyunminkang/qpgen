@@ -29,6 +29,7 @@
 #include "assoc_utils.h"
 #include "susie_utils.h"
 #include "susie_export.h"
+#include "blas_threads.h"
 #include "qpgen_utils.h"
 #include "qpgen.h"
 #include "pheno.h"
@@ -119,6 +120,8 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     int32_t max_cat_levels = 10; // REGENIE's --maxCatLevels
     std::string outf;
     std::string samplef;
+    std::string loco1f;     // REGENIE step-1 LOCO predictions (.loco file) of trait 1
+    std::string loco2f;     // REGENIE step-1 LOCO predictions (.loco file) of trait 2
     std::string predf;      // REGENIE step-1 *_pred.list: [pheno_id] [path_to_loco] per line
 
     // the two traits and the variants to be tested
@@ -140,6 +143,7 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     bool rint_before_adj = false; // Perform rank-based inverse normal transformation before covariate adjustment
     bool rint_after_adj = false;  // Perform rank-based inverse normal transformation after covariate adjustment
     bool score_test = false;      // REGENIE-style score test instead of the Wald t-test
+    int32_t n_threads = 0;        // BLAS/LAPACK threads for the SuSiE linear algebra (0 = library default)
     std::string missing_str("NA"); // comma-separated strings marking missing phenotype/covariate values
 
     // SuSiE fine-mapping options (standard SuSiE only)
@@ -167,6 +171,9 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
 
     bool space_delim = false; // space- instead of tab-delimited input tables
 
+    // the help text names the BLAS/LAPACK backend actually loaded at run time
+    const std::string threads_desc = "Number of threads for the BLAS/LAPACK linear algebra of SuSiE (X'X) (default: 0 = library default). Linked backend: " + blas_threads::backend();
+
     paramList pl;
 
     BEGIN_LONG_PARAMS(longParameters)
@@ -178,6 +185,8 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     LONG_STRING_PARAM("pheno", &phef, "Input phenotype matrix containing both traits")
     LONG_STRING_PARAM("sample", &samplef, "Input file containing sample IDs to be used. Useful when different IDs are used in pgen and pheno files")
     LONG_STRING_PARAM("cov", &covf, "Input covariate matrix (optional)")
+    LONG_STRING_PARAM("loco1", &loco1f, "REGENIE step-1 LOCO predictions (.loco file) of trait 1. Must be given together with --loco2; same LOCO adjustment as --pred")
+    LONG_STRING_PARAM("loco2", &loco2f, "REGENIE step-1 LOCO predictions (.loco file) of trait 2. Must be given together with --loco1")
     LONG_STRING_PARAM("pred", &predf, "REGENIE step-1 *_pred.list file listing both traits: one '[pheno_id] [path_to_loco]' line per trait (relative paths are resolved against the list's directory). The covariate-adjusted phenotype is scaled to unit SD, the LOCO prediction for the region's chromosome is subtracted, and (unless --rint-after-adj) the result is rescaled to the original SD")
     LONG_STRING_PARAM("pheno-format", &pheno_format, "Format of the phenotype file (default: 'regenie'). Options: 'regenie', 'tensorqtl', 'tsv-sample-col', 'tsv-sample-row'")
     LONG_STRING_PARAM("missing-str", &missing_str, "Comma-separated strings marking missing phenotype/covariate values (default: 'NA'). Samples with a missing value in either trait are excluded (complete-case analysis), so both traits share the same samples")
@@ -192,6 +201,7 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     LONG_DOUBLE_PARAM("max-af", &max_af, "Maximum allele frequency for variants to be tested (default: 1.0)")
     LONG_DOUBLE_PARAM("min-ac", &min_ac, "Minimum allele count for variants to be tested (default: 0.0)")
     LONG_DOUBLE_PARAM("max-ac", &max_ac, "Maximum allele count for variants to be tested (default: 1e9)")
+    LONG_INT_PARAM("threads", &n_threads, threads_desc.c_str())
 
     LONG_PARAM_GROUP("Output options", NULL)
     LONG_STRING_PARAM("out", &outf, "Output prefix")
@@ -240,6 +250,13 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
         error("--cov-names requires --cov");
     }
 
+    // must precede the first BLAS call (Accelerate reads its setting once)
+    if ( n_threads < 0 )
+        error("--threads must be >= 0 (got %d)", n_threads);
+    if ( n_threads > 0 && !blas_threads::set_threads(n_threads) )
+        warning("--threads %d ignored: the linear-algebra backend (%s) does not support setting the thread count",
+                n_threads, blas_threads::backend().c_str());
+
     // check required arguments
     if ( phef.empty() ) {
         error("Phenotype file (--pheno) is required");
@@ -286,7 +303,19 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     input.set_minmax_af(min_af, max_af);
     input.set_minmax_ac(min_ac, max_ac);
     cbe_t region_cbe(region.c_str());
-    if ( !predf.empty() ) {
+    if ( loco1f.empty() != loco2f.empty() ) {
+        error("--loco1 and --loco2 must be given together (LOCO-adjusting only one of the two traits is not supported)");
+    }
+    if ( !loco1f.empty() && !predf.empty() ) {
+        error("Specify only one of --loco1/--loco2 (.loco file per trait) and --pred (*_pred.list file)");
+    }
+    if ( !loco1f.empty() ) {
+        std::map<std::string, std::string> trait2loco;
+        trait2loco[trait1] = loco1f;
+        trait2loco[trait2] = loco2f;
+        input.set_loco_trait_files(trait2loco, region_cbe.chrom.c_str());
+    }
+    else if ( !predf.empty() ) {
         input.set_loco(predf.c_str(), region_cbe.chrom.c_str(), ind_assoc_input::LOCO_PRED_LIST);
     }
     if ( !samplef.empty() ) {
