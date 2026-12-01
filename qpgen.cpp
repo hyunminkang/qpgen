@@ -114,9 +114,11 @@ bool PlinkReader::load_psam(const char* _psamf) {
 
         // add the sample to the list
         samps.push_back(samp);
-        std::string iid = ( samp.famID.empty() || samp.famID.compare("0") == 0 || samp.famID == samp.indID ) ? samp.indID : (samp.famID + "_" + samp.indID);
+        // samples are matched by IID (as in the phenotype files), whatever the FID
         ++nsamps;
-        samp2idx[iid] = nsamps;
+        if ( !samp2idx.insert(std::make_pair(samp.indID, (int32_t)nsamps)).second ) {
+            error("Duplicate IID %s in %s. Samples are matched by IID, so IIDs must be unique", samp.indID.c_str(), _psamf);
+        }
         //error("%s %s %s %d %d", iid.c_str(), samp.famID.c_str(), samp.indID.c_str(), idx_fid, idx_sex);
         //++nsamps;
     }
@@ -150,10 +152,11 @@ bool PlinkReader::load_fam(const char* _famf) {
 
         // add the sample to the list
         samps.push_back(samp);
-        std::string iid = ( samp.famID.empty() || samp.famID.compare("0") == 0 || samp.famID == samp.indID ) ? samp.indID : (samp.famID + "_" + samp.indID);
-        //std::string iid = samp.famID.empty() ? samp.indID : samp.famID + "_" + samp.indID;
+        // samples are matched by IID (as in the phenotype files), whatever the FID
         ++nsamps;
-        samp2idx[iid] = nsamps;
+        if ( !samp2idx.insert(std::make_pair(samp.indID, (int32_t)nsamps)).second ) {
+            error("Duplicate IID %s in %s. Samples are matched by IID, so IIDs must be unique", samp.indID.c_str(), _famf);
+        }
         //++nsamps;
     }
 
@@ -476,9 +479,11 @@ bool PgenIdxReader::load_psam(const char* _psamf) {
 
         // add the sample to the list
         samps.push_back(samp);
-        std::string iid = ( samp.famID.empty() || samp.famID.compare("0") == 0 || samp.famID == samp.indID ) ? samp.indID : (samp.famID + "_" + samp.indID);
+        // samples are matched by IID (as in the phenotype files), whatever the FID
         ++nsamps;
-        samp2idx[iid] = nsamps;
+        if ( !samp2idx.insert(std::make_pair(samp.indID, (int32_t)nsamps)).second ) {
+            error("Duplicate IID %s in %s. Samples are matched by IID, so IIDs must be unique", samp.indID.c_str(), _psamf);
+        }
         //error("%s %s %s %d %d", iid.c_str(), samp.famID.c_str(), samp.indID.c_str(), idx_fid, idx_sex);
         //++nsamps;
     }
@@ -507,8 +512,10 @@ void PgenIdxReader::subset_sample_indices(const std::vector<int32_t>& samp_indic
     else {
         samp_idx = samp_indices; // copy the indices
     }
+    // an empty subset would make the reader load every sample, misaligning the genotypes
+    // with the phenotypes
     if ( samp_idx.empty() ) {
-        notice("Warning - subset_sample_indices(): No samples to be included after subsetting");
+        error("No samples are left after subsetting the samples of %s", psamf.c_str());
     }
 }
 
@@ -526,7 +533,7 @@ void PgenIdxReader::subset_sample_ids(const std::vector<std::string>& samp_ids, 
         }
     }        
     if ( n_miss > 0 ) {
-        notice("Warning - subset_sample_ids(): %d samples are not found in the sample file %s", n_miss, psamf.c_str());
+        warning("%d of %zu requested samples are not found in the sample file %s", n_miss, samp_ids.size(), psamf.c_str());
     }
     subset_sample_indices(idx, exclude);
 }
@@ -551,6 +558,8 @@ bool PgenIdxReader::read_pos(const char* chrom, int32_t pos) {
         }
         const char* chrom2 = tr_pivar.str_field_at(0);
         int32_t pos2 = tr_pivar.int_field_at(1);
+        last_pivar_chrom.assign(chrom2);
+        last_pivar_pos = pos2;
         if ( strcmp(chrom2, chrom) != 0 ) { // something is wrong. No variant found 
             return false;           
         }
@@ -581,11 +590,14 @@ bool PgenIdxReader::read_pivar(const char* cpra) {
 
     if ( cpra != NULL ) {
         cpra_t cpra_obj(cpra);
-        // check if we need to a jump of streaming
-        if ( cur_var_idx < 0 || 
-             cur_var.schrom.compare(cpra_obj.chrom) != 0 || 
-             cur_var.pos > cpra_obj.pos || 
-             cpra_obj.pos - cur_var.pos > jump_thres_bp ) {
+        // Decide between streaming forward and a tabix jump from the last pvar line actually
+        // consumed, not from cur_var (which only changes on a successful lookup): a failed
+        // lookup leaves the cursor past the requested position, and a repeated request or a
+        // request at the same position must re-read lines that were already consumed.
+        if ( last_pivar_pos < 0 ||
+             last_pivar_chrom.compare(cpra_obj.chrom) != 0 ||
+             cpra_obj.pos <= last_pivar_pos ||
+             cpra_obj.pos - last_pivar_pos > jump_thres_bp ) {
             tr_pivar.jump_to(cpra_obj.chrom.c_str(), cpra_obj.pos);
         }
         while( tr_pivar.read_line() ) { // find the variant
@@ -595,6 +607,8 @@ bool PgenIdxReader::read_pivar(const char* cpra) {
             }
             const char* chrom = tr_pivar.str_field_at(0);
             int32_t pos = tr_pivar.int_field_at(1);
+            last_pivar_chrom.assign(chrom);
+            last_pivar_pos = pos;
             const char* ref = tr_pivar.str_field_at(3);
             const char* alts = tr_pivar.str_field_at(4);
             if ( cpra_obj.chrom.compare(chrom) == 0 && 
@@ -626,6 +640,8 @@ bool PgenIdxReader::read_pivar(const char* cpra) {
             }
 
             int32_t pos = tr_pivar.int_field_at(1);
+            last_pivar_chrom.assign(chrom);
+            last_pivar_pos = pos;
             const char* ref = tr_pivar.str_field_at(3);
             const char* alts = tr_pivar.str_field_at(4);
 
@@ -718,10 +734,10 @@ bool MultiPgenIdxReader::prep_pgen_list(const char* listf, const char* pgen_suff
             std::string psamf = prefix + psam_suffix;
             add_pgen(chrom, beg, end, pgenf.c_str(), pvarf.c_str(), psamf.c_str());
         }
-        else if ( tr.nfields == 6 ) {
+        else if ( tr.nfields == 6 ) { // CHROM BEG END PGEN PSAM PIVAR, as documented in --help and docs/
             std::string pgenf = tr.str_field_at(3);
-            std::string pvarf = tr.str_field_at(4);
-            std::string psamf = tr.str_field_at(5);
+            std::string psamf = tr.str_field_at(4);
+            std::string pvarf = tr.str_field_at(5);
             add_pgen(chrom, beg, end, pgenf.c_str(), pvarf.c_str(), psamf.c_str());
         }
         else {

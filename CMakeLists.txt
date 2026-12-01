@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 2.8...3.23)
-project(qpgen)
+project(qpgen VERSION 0.2.0)
 
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -pthread -std=c++14")
@@ -49,8 +49,21 @@ include_directories(. simde/ ${HTS_INCLUDE_DIRS} ${QGEN_INCLUDE_DIRS} ${EIGEN3_I
 
 if(APPLE)
     message(STATUS "Configuring for macOS")
-    set(CMAKE_C_COMPILER "/opt/homebrew/opt/llvm/bin/clang")
-    set(CMAKE_CXX_COMPILER "/opt/homebrew/opt/llvm/bin/clang++")
+    # Prefer Homebrew LLVM: the unversioned keg first, then the newest versioned keg (llvm@NN).
+    file(GLOB _LLVM_DIRS /opt/homebrew/opt/llvm /opt/homebrew/opt/llvm@*)
+    list(SORT _LLVM_DIRS ORDER DESCENDING)
+    set(_LLVM_FOUND FALSE)
+    foreach(_dir IN LISTS _LLVM_DIRS)
+        if(EXISTS "${_dir}/bin/clang++" AND NOT _LLVM_FOUND)
+            set(CMAKE_C_COMPILER "${_dir}/bin/clang")
+            set(CMAKE_CXX_COMPILER "${_dir}/bin/clang++")
+            message(STATUS "Using Homebrew LLVM at ${_dir}")
+            set(_LLVM_FOUND TRUE)
+        endif()
+    endforeach()
+    if(NOT _LLVM_FOUND)
+        message(WARNING "Homebrew LLVM not found under /opt/homebrew/opt; using default compiler ${CMAKE_CXX_COMPILER}")
+    endif()
 endif()
 
 
@@ -68,6 +81,7 @@ set(APP_FILES
     cmd_rect_assoc.cpp
     cmd_match_prs_pheno.cpp
     cmd_region_assoc.cpp
+    cmd_region_assoc_twotraits.cpp
 )
 
 set(SOURCE_FILES
@@ -81,6 +95,10 @@ set(SOURCE_FILES
     assoc_utils.cpp
     susie_utils.h
     susie_utils.cpp
+    susie_export.h
+    susie_export.cpp
+    blas_threads.h
+    blas_threads.cpp
     include/pgenlib_misc.cc
     include/pgenlib_misc.h
     include/pgenlib_read.cc
@@ -106,6 +124,19 @@ ADD_LIBRARY(qpgen STATIC ${SOURCE_FILES})
 SET(APP_EXE qpgentools)
 
 ADD_EXECUTABLE(${APP_EXE} ${SOURCE_FILES} ${APP_FILES})
+
+# Version string (qpgentools --version, and the first log line of every command): the project
+# version above plus the git commit, regenerated at every build so it is never stale.
+set(QPGEN_VERSION_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+add_custom_target(qpgen_version
+    COMMAND ${CMAKE_COMMAND} -DSRC_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+            -DOUT_FILE=${QPGEN_VERSION_DIR}/qpgen_version.h
+            -DQPGEN_VERSION=${PROJECT_VERSION}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/qpgen_version.cmake
+    BYPRODUCTS ${QPGEN_VERSION_DIR}/qpgen_version.h
+    COMMENT "Updating qpgen version information")
+add_dependencies(${APP_EXE} qpgen_version)
+target_include_directories(${APP_EXE} PRIVATE ${QPGEN_VERSION_DIR})
 
 find_library(ZLIB z HINTS /usr/lib/x86_64-linux-gnu/ /usr/lib/ /usr/lib64/)
 if(NOT ZLIB)
@@ -153,6 +184,29 @@ if(APPLE)
     endif()
 endif()
 find_package(OpenMP REQUIRED)
+
+# Optional LAPACK/BLAS (Accelerate on macOS; OpenBLAS/MKL/reference on Linux,
+# selectable with -DBLA_VENDOR=...). Used by SuSiE-inf/ash for the genotype
+# cross-product and its eigendecomposition, which are multithreaded and several
+# times faster than Eigen's built-in single-threaded routines. Without it the
+# code falls back to Eigen. The backend in use is detected at run time and
+# logged; region-assoc --threads sets its thread count (see blas_threads.h).
+option(QPGEN_USE_LAPACK "Use system LAPACK/BLAS for SuSiE linear algebra" ON)
+if(QPGEN_USE_LAPACK)
+    find_package(LAPACK)
+    if(LAPACK_FOUND)
+        message(STATUS "LAPACK found: ${LAPACK_LIBRARIES}")
+        # the linked library list is embedded so region-assoc can report it
+        string(REPLACE ";" " " QPGEN_LAPACK_LIBS_STR "${LAPACK_LIBRARIES}")
+        foreach(tgt qpgen ${APP_EXE})
+            target_compile_definitions(${tgt} PRIVATE QPGEN_USE_LAPACK
+                "QPGEN_LAPACK_LIBS=\"${QPGEN_LAPACK_LIBS_STR}\"")
+        endforeach()
+        target_link_libraries(${APP_EXE} PRIVATE ${LAPACK_LIBRARIES} ${CMAKE_DL_LIBS})
+    else()
+        message(WARNING "LAPACK not found: SuSiE-inf/ash will use single-threaded Eigen linear algebra (slower for large regions)")
+    endif()
+endif()
 
 #TARGET_LINK_LIBRARIES(${APP_EXE} PRIVATE ${QGEN_LIBRARIES} ${HTS_LIBRARIES} ${ZLIB} ${LZMA} ${BZIP2} ${CURLLIB} ${DEFLATELIB} ${CRYPTOLIB} "${OpenMP_CXX_FLAGS}")
 #TARGET_LINK_LIBRARIES(${APP_EXE} PRIVATE Eigen3::Eigen ${QGEN_LIBRARIES} ${HTS_LIBRARIES} ${ZLIB} ${LZMA} ${BZIP2} ${CURLLIB} ${DEFLATELIB} ${CRYPTOLIB} "${OpenMP_CXX_FLAGS}")
