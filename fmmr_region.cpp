@@ -20,6 +20,21 @@ void RegionOutputs::close(const std::string& prefix) {
 
 namespace {
 
+// Keep the point estimates together in the locus table, followed by their intervals.
+struct VarianceColumn {
+    const char* name;
+    PosteriorSummary Result::* member;
+};
+
+constexpr VarianceColumn variance_columns[] = {
+    {"exposure_local_var", &Result::exposure_local_var},
+    {"outcome_mediated_var", &Result::outcome_mediated_var},
+    {"outcome_direct_var", &Result::outcome_direct_var},
+    {"outcome_cross_term", &Result::outcome_cross_term},
+    {"outcome_local_var", &Result::outcome_local_var},
+    {"direct_pathway_share", &Result::direct_pathway_share}
+};
+
 void write_headers(const RegionOutputs& out, int lbf_columns) {
     const char* variant_stats = "REF\tALT\tALT_AF\tMAF\tALT_AC\tAN\tn_genotyped\tn_fit"
                                 "\tmarginal_beta_x\tmarginal_se_x\tmarginal_log10p_x"
@@ -27,7 +42,12 @@ void write_headers(const RegionOutputs& out, int lbf_columns) {
     hprintf(out.summary, "#exposure\toutcome\tregion\tn\tnsnps\trho\tgamma\tgamma_var\tgamma_total_var"
                          "\tgamma_total_var_conservative\tniter\tconverged\telbo_shifted\tn_active_b\tn_active_a"
                          "\tmr_slope\tcorrected_se\tci95_low\tci95_high\tfit_status\tn_fitted_b\tn_fitted_a"
-                         "\tn_cs_b\tn_cs_a\tn_cs_variants_b\tn_cs_variants_a\toverlap_score_correlation\n");
+                         "\tn_cs_b\tn_cs_a\tn_cs_variants_b\tn_cs_variants_a\toverlap_score_correlation");
+    for (const auto& column : variance_columns) hprintf(out.summary, "\t%s", column.name);
+    hprintf(out.summary, "\tprob_direct_gt_mediated");
+    for (const auto& column : variance_columns)
+        hprintf(out.summary, "\t%s_ci95_low\t%s_ci95_high", column.name, column.name);
+    hprintf(out.summary, "\n");
     hprintf(out.snps, "#variant\tz_x\tz_y\tpip_b\tpip_a\tmean_b\tmean_a\texposure\toutcome\tregion"
                       "\texposure_effect\tdirect_outcome_effect\tmediated_outcome_effect\ttotal_outcome_effect"
                       "\texposure_effect_pip\tdirect_outcome_effect_pip\texposure_cs_ids\tdirect_outcome_cs_ids\t%s\n",
@@ -133,6 +153,11 @@ FamilySummary write_family(const DirectionRows& rows, const susie::SusieFit& pos
     return summary;
 }
 
+void write_summary_value(htsFile* fp, double value) {
+    if (std::isnan(value)) hprintf(fp, "\tNA");
+    else hprintf(fp, "\t%.12g", value);
+}
+
 void write_direction(const DirectionRows& rows, const Result& fit, const Eigen::MatrixXd& z, double rho,
                      susie::SusieDesign& design, double coverage, double purity, int lbf_columns) {
     const auto& b = fit.exposure;
@@ -143,12 +168,21 @@ void write_direction(const DirectionRows& rows, const Result& fit, const Eigen::
 
     const double se = std::sqrt(fit.total_var);
     hprintf(rows.out.summary, "%s\t%d\t%d\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%d\t%d\t%.12g\t%d\t%d"
-                              "\t%.12g\t%.12g\t%.12g\t%.12g\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%.12g\n",
+                              "\t%.12g\t%.12g\t%.12g\t%.12g\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%.12g",
             rows.keys.c_str(), rows.n, static_cast<int>(rows.usable.size()), rho, fit.gamma, fit.gamma_var,
             fit.total_var, fit.conservative_var, fit.iterations, int(fit.converged), fit.elbo, b_sets.active, a_sets.active,
             fit.gamma, se, fit.gamma - 1.96*se, fit.gamma + 1.96*se, fit.converged ? "converged" : "max_iter",
             int(b.V.size()), int(a.V.size()), b_sets.reported, a_sets.reported,
             b_sets.distinct_variants, a_sets.distinct_variants, rho);
+    for (const auto& column : variance_columns)
+        write_summary_value(rows.out.summary, (fit.*column.member).mean);
+    write_summary_value(rows.out.summary, fit.prob_direct_gt_mediated);
+    for (const auto& column : variance_columns) {
+        const auto& summary = fit.*column.member;
+        write_summary_value(rows.out.summary, summary.low);
+        write_summary_value(rows.out.summary, summary.high);
+    }
+    hprintf(rows.out.summary, "\n");
 
     const Eigen::VectorXd mean_b = b.alpha.cwiseProduct(b.mu).colwise().sum();
     const Eigen::VectorXd mean_a = a.alpha.cwiseProduct(a.mu).colwise().sum();

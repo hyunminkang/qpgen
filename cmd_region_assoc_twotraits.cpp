@@ -246,8 +246,8 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     LONG_INT_PARAM("fmmr-Ly", &fmmr_opt.Ly, "Maximum direct outcome effects (default: 10)")
     LONG_INT_PARAM("fmmr-max-iter", &fmmr_opt.max_iter, "Maximum number of full variational updates (default: 1000)")
     LONG_DOUBLE_PARAM("fmmr-tol", &fmmr_opt.tol, "Absolute tolerance on successive ELBO values (default: 1e-4)")
-    LONG_INT_PARAM("fmmr-samples", &fmmr_opt.samples, "Monte Carlo draws for the one-step variance correction (default: 1000)")
-    LONG_INT_PARAM("fmmr-seed", &fmmr_opt.seed, "Non-negative seed for the variance draws (default: 1)")
+    LONG_INT_PARAM("fmmr-samples", &fmmr_opt.samples, "Posterior draws for MR slope uncertainty and local genetic variance summaries (default: 1000)")
+    LONG_INT_PARAM("fmmr-seed", &fmmr_opt.seed, "Non-negative seed for the posterior draws (default: 1)")
     END_LONG_PARAMS();
 
     pl.Add(new longParams("Available Options", longParameters));

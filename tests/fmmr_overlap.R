@@ -93,12 +93,25 @@ stopifnot(identical(read_out("reverse", exposure = NULL)$exposure, "Y"),
 close_enough <- function(x, y, tol = 1e-8)
     isTRUE(all.equal(as.numeric(x), as.numeric(y), tolerance = tol))
 
+variance_terms <- c("exposure_local_var", "outcome_mediated_var", "outcome_direct_var",
+                    "outcome_cross_term", "outcome_local_var")
+variance_summaries <- c(variance_terms, "direct_pathway_share")
+variance_cols <- c(variance_summaries, paste0(variance_summaries, "_ci95_low"),
+                   paste0(variance_summaries, "_ci95_high"), "prob_direct_gt_mediated")
+
 check_fit <- function(prefix, exposure) {
     locus <- read_out(prefix, exposure = exposure)
     variants <- read_out(prefix, ".snp", exposure)
     members <- read_out(prefix, ".cs", exposure)
     effects <- read_out(prefix, ".components", exposure)
     factors <- read_out(prefix, ".lbf", exposure)
+    stopifnot(all(variance_cols %in% names(locus)),
+              close_enough(locus$outcome_local_var,
+                           locus$outcome_mediated_var + locus$outcome_direct_var + locus$outcome_cross_term),
+              all(unlist(locus[paste0(variance_summaries, "_ci95_low")]) <=
+                  unlist(locus[paste0(variance_summaries, "_ci95_high")])),
+              locus$prob_direct_gt_mediated >= 0, locus$prob_direct_gt_mediated <= 1,
+              locus$direct_pathway_share_ci95_low >= 0, locus$direct_pathway_share_ci95_high <= 1)
     stopifnot(locus$mr_slope == locus$gamma, locus$overlap_score_correlation == locus$rho,
               close_enough(locus$corrected_se, sqrt(locus$gamma_total_var)),
               close_enough(locus$ci95_low, locus$gamma - 1.96 * locus$corrected_se),
@@ -179,6 +192,7 @@ stopifnot(nrow(dup) > 0,
           all(paste(dup$signal_type, dup$duplicate_of) %in% paste(reported$signal_type, reported$signal_id)),
           any(grepl(",", read_out("permissive", ".snp")$direct_outcome_cs_ids)),
           any(strict$status == "low_purity"), all(strict$min_abs_ld[strict$status == "low_purity"] < .5),
+          identical(read_out("permissive")[variance_cols], read_out("strict")[variance_cols]),
           identical(read_out("permissive", ".lbf"), read_out("strict", ".lbf")))
 
 # Reference comparisons for convergence at a specific sweep and for the final fit.
@@ -209,10 +223,18 @@ if (!is.null(reference)) {
         for (family in c("a", "b")) {
             rows <- cs[cs$component == family, ]
             idx <- cbind(rows$effect, match(rows$variant, snps$variant))
-            m <- ref[[paste0("mu_", family)]][[1]][idx]
-            m2 <- ref[[paste0("mu2_", family)]][[1]][idx]
-            stopifnot(max(abs(rows$conditional_effect - m)) < 1e-4,
-                      max(abs(rows$conditional_sd - sqrt(m2 - m^2))) < 1e-4)
+            m <- ref[[paste0("mu_", family)]][[1]]
+            m2 <- ref[[paste0("mu2_", family)]][[1]]
+            stopifnot(max(abs(rows$conditional_effect - m[idx])) < 1e-4,
+                      max(abs(rows$conditional_sd - sqrt(m2[idx] - m[idx]^2))) < 1e-4)
+            # Exactly integrate each single effect's second moment. Distinct
+            # components have independent assignments and enter through LD.
+            prob <- ref[[paste0("alpha_", family)]][[1]]
+            component_mean <- prob * m
+            cross_ld <- component_mean %*% R %*% t(component_mean)
+            expected <- sum(prob * m2) + 2*sum(cross_ld[upper.tri(cross_ld)])
+            estimated <- if (family == "a") res$outcome_direct_var else res$exposure_local_var
+            stopifnot(abs(estimated - expected) < .002)
         }
         cat(sprintf("R comparison: rho %.5f, gamma %.8f / %.8f, variance %.8f / %.8f\n",
                     rho, res$gamma, ref$res$gamma, var, ref$res$gamma_total_var))
@@ -253,7 +275,23 @@ table_out(data.frame(FID=0, IID=iid, X=null[,1], Y=null[,2]), "null")
 run("uninformative", pheno="null")
 rn <- read_out("uninformative")
 stopifnot(rn$n_active_b == 0, rn$gamma == 0, rn$gamma_var == 1e6,
-          rn$gamma_total_var == 1e6, nrow(read_out("uninformative", ".cs")) == 0)
+          rn$gamma_total_var == 1e6, nrow(read_out("uninformative", ".cs")) == 0,
+          all(unlist(rn[c(variance_terms, paste0(variance_terms, "_ci95_low"),
+                          paste0(variance_terms, "_ci95_high"))]) == 0),
+          all(is.na(rn[c("direct_pathway_share", "direct_pathway_share_ci95_low", "direct_pathway_share_ci95_high")])),
+          rn$prob_direct_gt_mediated == 0)
+
+# Orthogonal exposure noise and rho=0 isolate a purely direct outcome signal.
+table_out(data.frame(FID=0, IID=iid, X=null[,1], Y=null[,2] + G[,1]), "direct_only")
+run("direct_only", c("--fmmr-rho", "0"), pheno="direct_only")
+direct_only <- read_out("direct_only")
+stopifnot(direct_only$exposure_local_var == 0, direct_only$outcome_mediated_var == 0,
+          direct_only$outcome_cross_term == 0, direct_only$outcome_direct_var > 0,
+          direct_only$outcome_direct_var == direct_only$outcome_local_var,
+          direct_only$prob_direct_gt_mediated == 1, direct_only$direct_pathway_share == 1)
+reverse_only <- read_out("direct_only", exposure="Y")
+stopifnot(reverse_only$outcome_direct_var == 0, reverse_only$exposure_local_var > 0,
+          reverse_only$prob_direct_gt_mediated == 0, reverse_only$direct_pathway_share == 0)
 run("empty", "--output-lbf", first=100, last=101)
 for (tab in tables) stopifnot(nrow(read_out("empty", tab, NULL)) == 0)
 run("singleton", c("--fmmr-max-iter", "1"), last=1)
@@ -317,4 +355,39 @@ run("bad", c("--fmmr-rho", "1"), ok=FALSE)
 run("bad_direction", c("--fmmr-direction", "invalid"), ok=FALSE)
 table_out(data.frame(FID=0, IID=iid, X=x, Y=x), "duplicate")
 run("collinear", pheno="duplicate", ok=FALSE)
+
+# With one SNP its assignment is certain. Independently sample both Normal
+# effect posteriors and the conditional outcome effect through the exposure.
+# Negative rho in this fixture produces signed cancellation between pathways.
+draw_count <- 15000
+run("variance_check", c("--fmmr-direction", "forward", "--fmmr-rho", "-0.3",
+                       "--fmmr-max-iter", "1", "--fmmr-samples", draw_count), last=1)
+locus <- read_out("variance_check")
+members <- read_out("variance_check", ".cs")
+stopifnot(identical(members$component, c("b", "a")), all(members$alpha == 1))
+set.seed(3961)
+ref_count <- 100000
+exposure_draw <- rnorm(ref_count, members$conditional_effect[1], members$conditional_sd[1])
+direct_draw <- rnorm(ref_count, members$conditional_effect[2], members$conditional_sd[2])
+# For the mediated coefficient m = gamma*b, the conditional likelihood is
+# Normal with this target and variance (1-rho^2)/N. Its prior variance is
+# 1e6*b^2, since the prior on gamma has variance 1e6.
+target <- (Z[1,2] - locus$rho * Z[1,1]) / sqrt(N) + locus$rho * exposure_draw - direct_draw
+noise_var <- (1-locus$rho^2)/N
+prior_var <- 1e6 * exposure_draw^2
+weight <- prior_var / (prior_var + noise_var)
+mediated_draw <- rnorm(ref_count, weight * target, sqrt(weight * noise_var))
+draws <- list(exposure_local_var = exposure_draw^2, outcome_mediated_var = mediated_draw^2,
+              outcome_direct_var = direct_draw^2, outcome_cross_term = 2*direct_draw*mediated_draw,
+              outcome_local_var = (direct_draw + mediated_draw)^2,
+              direct_pathway_share = direct_draw^2 / (direct_draw^2 + mediated_draw^2))
+for (key in names(draws)) {
+    v <- draws[[key]]
+    # Independent Monte Carlo estimates should agree within sampling error.
+    stopifnot(abs(locus[[key]] - mean(v)) < 6*sd(v)*sqrt(1/ref_count + 1/draw_count),
+              abs(mean(v <= locus[[paste0(key, "_ci95_low")]]) - .025) < .009,
+              abs(mean(v <= locus[[paste0(key, "_ci95_high")]]) - .975) < .009)
+}
+stopifnot(locus$outcome_cross_term < 0,
+          abs(locus$prob_direct_gt_mediated - mean(direct_draw^2 > mediated_draw^2)) < .01)
 cat("FinemappingMR checks passed\n")

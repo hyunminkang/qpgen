@@ -29,7 +29,7 @@ All FMMR tables identify the fit with `exposure`, `outcome` and `region`. In eac
 
 | Output suffix | What one row represents |
 |---|---|
-| `.fmmr.tsv.gz` | A directional fit. Read `mr_slope`, `corrected_se`, `ci95_low`, `ci95_high` and `fit_status` first. |
+| `.fmmr.tsv.gz` | A directional fit. Reports the MR slope and its uncertainty, convergence, and how much local outcome genetic variance the fit attributes to mediated and direct effects. |
 | `.fmmr.components.tsv.gz` | One fitted single-effect component, including each component whose credible set went unreported. |
 | `.fmmr.cs.tsv.gz` | One variant in one reported credible set. A variant that belongs to two sets has two rows, each with its own probability and effect size. |
 | `.fmmr.snp.tsv.gz` | One usable variant in one direction, including variants outside all reported sets. |
@@ -48,6 +48,37 @@ All FMMR tables identify the fit with `exposure`, `outcome` and `region`. In eac
 | `n_fitted_b/a`, `n_active_b/a`, `n_cs_b/a`, `n_cs_variants_b/a` | For each family, number of fitted components, number with prior variance above `1e-9`, number of reported credible sets, and number of **distinct variants** across those sets. The suffix `_b` refers to exposure effects and `_a` to direct outcome effects. |
 
 For example, `n_fitted_b=10`, `n_active_b=10`, `n_cs_b=5`, `n_cs_variants_b=6` means the ten active exposure components yielded five reported sets containing six different variants. Look up the ten exposure rows in the component table for the disposition of each. With `n_active_b=0` the slope is prior-dominated. With `converged=0`, inspect a longer fit. Colocalization hypothesis probabilities come from the separate `--coloc` analysis.
+
+### How much of the outcome signal goes through the exposure?
+
+Read `outcome_mediated_var` and `outcome_direct_var` next to `mr_slope` in each directional summary. A slope measures the change in outcome per SD of exposure. The amount of outcome variance mediated at this locus also depends on how much exposure variance the locus explains.
+
+The five variance columns below are on the scale of the standardized, adjusted phenotype. For example, `outcome_direct_var=0.02` means the direct genetic score from this locus has variance equal to 2% of the adjusted outcome's phenotypic variance. These are fitted local quantities. The comparison uses every fitted SNP effect, including effects whose credible sets were filtered.
+
+| Column | Definition for one draw | Interpretation |
+|---|---|---|
+| `exposure_local_var` | B = bᵀRb | Local genetic variance of the exposure |
+| `outcome_mediated_var` | M = γ²B | Outcome variance contributed by local SNP effects through the exposure |
+| `outcome_direct_var` | D = aᵀRa | Outcome variance contributed by local SNP effects outside the exposure pathway |
+| `outcome_cross_term` | C = 2γ bᵀRa | Twice the covariance of the mediated and direct genetic scores. Positive values indicate reinforcement and negative values indicate cancellation. |
+| `outcome_local_var` | T = M + D + C | Total fitted local genetic variance of the outcome |
+| `direct_pathway_share` | D / (D + M) | Relative size of the direct pathway before including covariance. The summary averages this ratio over draws where it is defined. If both pathways have zero variance throughout, the share and its interval are `NA`. |
+| `prob_direct_gt_mediated` | P(D > M) | Approximate posterior probability that direct effects account for more variance than mediated effects. The comparison is strict, so if both are zero throughout the probability is zero. |
+
+Here `R` is the in-sample LD matrix, `b` is the vector of exposure effects, and `a` is the vector of direct outcome effects. Both pathways can act at the same SNP or at different SNPs in LD. For example, a draw with M = 0.01, D = 0.04 and C = −0.02 gives total outcome variance of 0.03. In that draw, the direct share before covariance is 80%. Inspect the absolute variances and the signed cross term alongside the share.
+
+The point estimates are approximate posterior means. Each variance and the direct share also have `_ci95_low` and `_ci95_high` columns giving the 2.5th and 97.5th percentiles of joint draws. The three outcome component means sum to `outcome_local_var` up to rounding. Each interval describes its own quantity. Broad intervals can reflect difficulty distinguishing mediation and direct effects at the locus.
+
+qpgen derives these summaries using the ordinary one-step posterior approximation for the slope. For each pair of SNP-effect draws it uses the slope distribution conditional on those effects and the overlap-adjusted data. It integrates over slope uncertainty for the mediated and covariance means and samples a conditional slope for the intervals and direct share. This accounts for dependence between the slope and the drawn SNP effects. Estimates can therefore differ from multiplying `gamma²` by `exposure_local_var`. Increasing `--fmmr-samples` reduces Monte Carlo noise.
+
+This R example selects the slope and outcome decomposition for both directions.
+
+```r
+locus <- read.delim("protein_outcome.fmmr.tsv.gz", check.names = FALSE)
+names(locus)[1] <- "exposure"
+locus[c("exposure", "outcome", "mr_slope", "outcome_mediated_var", "outcome_direct_var",
+        "outcome_cross_term", "outcome_local_var", "direct_pathway_share", "prob_direct_gt_mediated")]
+```
 
 ### Components and credible sets
 
@@ -95,11 +126,11 @@ In the optional LBF file, `pip` refers to the row's family. Each `lbf.Lk` uses t
 | `--output-lbf` | off | Write a wide per-variant LBF file for each requested method (FMMR, SuSiE, or both). |
 | `--fmmr-Lx`, `--fmmr-Ly` | 10 each | Maximum number of exposure and direct-outcome components, each capped at the number of usable variants. |
 | `--fmmr-max-iter`, `--fmmr-tol` | 1000, 0.0001 | Maximum full sweeps and absolute ELBO change for convergence. `niter` counts completed sweeps. |
-| `--fmmr-samples`, `--fmmr-seed` | 1000, 1 | Number of posterior draws and RNG seed for both corrected variances. The fitted slope and PIPs are deterministic. |
+| `--fmmr-samples`, `--fmmr-seed` | 1000, 1 | Number of posterior draws and RNG seed for slope uncertainty and the local variance decomposition. The fitted slope and PIPs are deterministic. |
 | `--susie-coverage`, `--susie-min-abs-corr` | 0.95, 0.5 | Reporting thresholds for credible sets. They apply to FMMR even when it runs alone. |
 
 If the locus has zero usable variants the requested FMMR files contain headers only. The FMMR SNP file retains all usable variants even when neither component produces a credible set.
 
 ## Reproducing the numerical check
 
-From the repository root, run `Rscript --vanilla tests/fmmr_overlap.R bin/qpgentools /path/to/finemappingMR` with a checkout of the reference R package. This uses R, the reference package's `matrixStats` dependency, and the `bgzip` and `tabix` commands to generate and analyze a synthetic paired cohort. It checks the fitted scores, slope, ELBO and uncertainty against R, the reverse fit against a swapped-trait run, the component and membership reports, the LBFs and the observed allele/sample counts.
+From the repository root, run `Rscript --vanilla tests/fmmr_overlap.R bin/qpgentools /path/to/finemappingMR` with a checkout of the reference R package. This uses R, the reference package's `matrixStats` dependency, and the `bgzip` and `tabix` commands to generate and analyze a synthetic paired cohort. It checks the fitted scores, slope, ELBO and uncertainty against R, the reverse fit against a swapped-trait run, the component and membership reports, the LBFs and the observed allele/sample counts. It also compares the variance summaries and credible intervals with an independent posterior simulation and checks loci with zero or single-pathway signal.

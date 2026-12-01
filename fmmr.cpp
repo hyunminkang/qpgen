@@ -168,6 +168,48 @@ double ld_product(const Draw& x, const MatrixXd& ld, const Draw& y) {
             value += a.second * ld(a.first, b.first) * b.second;
     return value;
 }
+
+// Use conditional expectations for means when available, and joint draws
+// for equal-tail intervals of each nonlinear quantity.
+struct PosteriorSamples {
+    std::vector<double> draws;
+    long double sum = 0;
+
+    void add(double draw, double expected) {
+        draws.push_back(draw);
+        sum += expected;
+    }
+
+    void add(double draw) { add(draw, draw); }
+
+    PosteriorSummary summarize() {
+        if (draws.empty()) {
+            const double na = std::numeric_limits<double>::quiet_NaN();
+            return {na, na, na};
+        }
+        std::sort(draws.begin(), draws.end());
+        auto quantile = [&](double prob) {
+            const double index = prob * (draws.size() - 1);
+            const size_t lo = static_cast<size_t>(index);
+            const size_t hi = static_cast<size_t>(std::ceil(index));
+            return draws[lo] + (index - lo) * (draws[hi] - draws[lo]);
+        };
+        return {static_cast<double>(sum / draws.size()), quantile(0.025), quantile(0.975)};
+    }
+};
+
+// P(a'Ra > gamma^2 b'Rb | b,a). Fold about zero first so we can use
+// upper-tail probabilities when the whole interval lies in a normal tail.
+double prob_direct_larger(double aa, double bb, double gamma_mean, double gamma_var) {
+    if (aa == 0) return 0;
+    if (bb == 0) return 1;
+    const double limit = std::sqrt(aa) / std::sqrt(bb);
+    const double center = std::abs(gamma_mean);
+    const double scale = std::sqrt(2 * gamma_var);
+    if (limit >= center)
+        return 0.5 * (std::erf((limit - center) / scale) + std::erf((limit + center) / scale));
+    return 0.5 * (std::erfc((center - limit) / scale) - std::erfc((center + limit) / scale));
+}
 } // namespace
 
 Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
@@ -211,8 +253,14 @@ Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
     }
 
     std::mt19937 rng(opt.seed);
+    // Keep the SNP draws used for the one-step gamma uncertainty reproducible.
+    std::seed_seq slope_seed{opt.seed, 1};
+    std::mt19937 slope_rng(slope_seed);
+    std::normal_distribution<double> normal;
     Sampler sample_b(b), sample_a(a);
     double mean = 0, m2 = 0, sum_var = 0;
+    PosteriorSamples exposure, mediated, direct_var, cross, total, direct_share;
+    double direct_larger_sum = 0;
     for (int k = 0; k < opt.samples; ++k) {
         const Draw beta = sample_b.draw(rng);
         const Draw direct = sample_a.draw(rng);
@@ -226,11 +274,38 @@ Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
         const double delta = cond_mean - mean;
         mean += delta / (k + 1.0);
         m2 += delta * (cond_mean - mean);
+
+        const double aa = std::max(0.0, ld_product(direct, ld, direct));
+        // In singular LD, cancellation in the sparse sums can violate the
+        // covariance bound by roundoff. Respect it in the variance report.
+        const double cov_bound = std::sqrt(bb) * std::sqrt(aa);
+        const double cov_ba = std::min(cov_bound, std::max(-cov_bound, ba));
+        const double gamma = cond_mean + std::sqrt(cond_var) * normal(slope_rng);
+        const double med = gamma * gamma * bb;
+        const double cross_term = 2 * gamma * cov_ba;
+        const double med_expected = (cond_mean * cond_mean + cond_var) * bb;
+        const double cross_expected = 2 * cond_mean * cov_ba;
+        exposure.add(bb);
+        direct_var.add(aa);
+        mediated.add(med, med_expected);
+        cross.add(cross_term, cross_expected);
+        // The sum is a positive semidefinite quadratic. Roundoff in nearly
+        // cancelling pathways can put a draw just below zero.
+        total.add(std::max(0.0, med + aa + cross_term), std::max(0.0, med_expected + aa + cross_expected));
+        if (aa + med > 0) direct_share.add(aa / (aa + med));
+        direct_larger_sum += prob_direct_larger(aa, bb, cond_mean, cond_var);
     }
     out.gamma = g;
     out.gamma_var = var;
     out.total_var = (sum_var + m2) / opt.samples;
     out.conservative_var = (sum_var / complement + m2) / opt.samples;
+    out.exposure_local_var = exposure.summarize();
+    out.outcome_mediated_var = mediated.summarize();
+    out.outcome_direct_var = direct_var.summarize();
+    out.outcome_cross_term = cross.summarize();
+    out.outcome_local_var = total.summarize();
+    out.direct_pathway_share = direct_share.summarize();
+    out.prob_direct_gt_mediated = direct_larger_sum / opt.samples;
     b.posterior.pip = susie::reported_pip(b.posterior.alpha, b.posterior.V);
     a.posterior.pip = susie::reported_pip(a.posterior.alpha, a.posterior.V);
     out.exposure = std::move(b.posterior);
