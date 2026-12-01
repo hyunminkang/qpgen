@@ -8,6 +8,7 @@ Currently, the following tools are available
   * [`qpgentools pair-prs`](tools/pair_prs.md): Perform rapid calculation of polygenic risk scores (PRS) based on selected variant-trait pairs
   * [`qpgentools rect-assoc`](tools/rect_assoc.md): Perform rapid association tests between all pairs between selected subset of variants and selected subset of traits 
   * [`qpgentools region-assoc`](tools/region_assoc.md): Test every variant in a genomic region against one or more traits, with optional SuSiE fine-mapping (credible sets, PIPs, log Bayes factors)
+  * [`qpgentools region-assoc-twotraits`](tools/region_assoc_twotraits.md) fits paired quantitative traits in one region, including sample-overlap FinemappingMR.
   * [`qpgentools match-prs-pheno`](tools/match_prs_pheno.md): Perform sample identity matching based on PRS and phenotype data.
 * Sequence Data Tools
   * [`qpgentools match-plp-geno`](tools/match_plp_geno.md): Identify the best matching samples based on sequence pileups

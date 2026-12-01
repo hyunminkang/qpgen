@@ -97,6 +97,8 @@ set(SOURCE_FILES
     susie_utils.cpp
     susie_export.h
     susie_export.cpp
+    fmmr.cpp
+    fmmr.h
     blas_threads.h
     blas_threads.cpp
     include/pgenlib_misc.cc

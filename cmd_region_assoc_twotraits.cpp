@@ -18,8 +18,8 @@
 // (rows of SuSiE's lbf_variable) are combined into the posterior probabilities
 // of the five coloc hypotheses H0..H4.
 //
-// Planned (not implemented yet): Mendelian randomization as in finemappingMR
-// (https://github.com/balr411/finemappingMR).
+//   --fmmr    : single-locus FinemappingMR, trait 1 exposure, trait 2 outcome,
+//               using individual-data scores and the sample-overlap likelihood.
 
 #include "qgenlib/params.h"
 #include "qgenlib/tsv_reader.h"
@@ -28,13 +28,14 @@
 #include "qgenlib/hts_utils.h"
 #include "assoc_utils.h"
 #include "susie_utils.h"
-#include "susie_export.h"
+#include "fmmr.h"
 #include "blas_threads.h"
 #include "qpgen_utils.h"
 #include "qpgen.h"
 #include "pheno.h"
 #include "Eigen/Dense"
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <string>
 #include <vector>
@@ -105,6 +106,78 @@ htsFile* open_out(const std::string& path) {
     return wf;
 }
 
+void run_fmmr(susie::SusieDesign& design, const Eigen::MatrixXd& y,
+             const Eigen::MatrixXd& xty, const std::vector<cpra_t>& variants,
+             const std::string& exposure, const std::string& outcome,
+             const std::string& region, const std::string& prefix,
+             const fmmr::Options& opt, double supplied_rho, double coverage, double purity) {
+    std::vector<int32_t> usable;
+    for (int j = 0; j < design.p(); ++j)
+        if (design.xtx()(j) > 0) usable.push_back(j);
+    const int p = usable.size(), n = design.n();
+    double rho = supplied_rho;
+    Eigen::MatrixXd z(p, 2);
+    fmmr::Result fit{};
+    if (p > 0) {
+        const Eigen::Vector2d norms = y.colwise().norm();
+        if (!norms.allFinite() || norms.minCoeff() <= 0)
+            error("FinemappingMR requires two finite, variable adjusted phenotypes");
+        if (std::isnan(rho)) rho = y.col(0).dot(y.col(1)) / norms(0) / norms(1);
+        if (!std::isfinite(rho) || 1.0 - std::abs(rho) <= 8 * std::numeric_limits<double>::epsilon())
+            error("FinemappingMR overlap covariance is singular (rho=%.12g); check the adjusted traits", rho);
+
+        const Eigen::MatrixXd& gram = design.XtX();
+        Eigen::MatrixXd ld(p, p);
+        Eigen::VectorXd inv_norm(p);
+        for (int j = 0; j < p; ++j) {
+            const int v = usable[j];
+            inv_norm(j) = 1.0 / std::sqrt(gram(v, v));
+            z.row(j) = std::sqrt(n) * inv_norm(j) * xty.row(v).array() / norms.transpose().array();
+            ld(j, j) = 1;
+            for (int i = 0; i < j; ++i)
+                ld(i,j) = ld(j,i) = gram(usable[i], v) * inv_norm(i) * inv_norm(j);
+        }
+        notice("FinemappingMR %s -> %s: n=%d, %d usable variants, rho=%.6g", exposure.c_str(),
+               outcome.c_str(), n, p, rho);
+        fit = fmmr::fit(z.col(0), z.col(1), ld, n, rho, opt);
+        if (!fit.converged) warning("FinemappingMR reached --fmmr-max-iter before ELBO convergence");
+    } else {
+        notice("Skipping FinemappingMR: no usable variants; writing header-only outputs");
+    }
+
+    htsFile* summary = open_out(prefix + ".fmmr.tsv.gz");
+    htsFile* snps = open_out(prefix + ".fmmr.snp.tsv.gz");
+    htsFile* sets = open_out(prefix + ".fmmr.cs.tsv.gz");
+    hprintf(summary, "#exposure\toutcome\tregion\tn\tnsnps\trho\tgamma\tgamma_var\tgamma_total_var\tgamma_total_var_conservative\tniter\tconverged\telbo_shifted\tn_active_b\tn_active_a\n");
+    hprintf(snps, "#variant\tz_x\tz_y\tpip_b\tpip_a\tmean_b\tmean_a\n");
+    hprintf(sets, "#component\teffect\tvariant\talpha\tcs_size\tcoverage\tpurity\n");
+    if (p > 0) {
+        const auto& b = fit.exposure;
+        const auto& a = fit.direct;
+        const int active_b = (b.V.array() > 1e-9).count();
+        const int active_a = (a.V.array() > 1e-9).count();
+        if (!active_b) warning("FinemappingMR found no active exposure component; gamma is prior-dominated");
+        hprintf(summary, "%s\t%s\t%s\t%d\t%d\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%d\t%d\t%.12g\t%d\t%d\n",
+                exposure.c_str(), outcome.c_str(), region.c_str(), n, p, rho, fit.gamma, fit.gamma_var,
+                fit.total_var, fit.conservative_var, fit.iterations, int(fit.converged), fit.elbo, active_b, active_a);
+        const Eigen::VectorXd mean_b = b.alpha.cwiseProduct(b.mu).colwise().sum();
+        const Eigen::VectorXd mean_a = a.alpha.cwiseProduct(a.mu).colwise().sum();
+        for (int j = 0; j < p; ++j)
+            hprintf(snps, "%s\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\n",
+                    variants[usable[j]].to_string().c_str(), z(j,0), z(j,1), b.pip(j), a.pip(j), mean_b(j), mean_a(j));
+        for (const auto* posterior : {&b, &a}) {
+            for (const auto& cs : susie::susie_get_cs(*posterior, design, coverage, purity, usable)) {
+                for (const int j : cs.variables)
+                    hprintf(sets, "%s\t%d\t%s\t%.12g\t%d\t%.12g\t%.12g\n", posterior == &b ? "b" : "a",
+                            cs.effect_index + 1, variants[usable[j]].to_string().c_str(),
+                            posterior->alpha(cs.effect_index,j), int(cs.variables.size()), cs.coverage, cs.purity);
+            }
+        }
+    }
+    for (auto* fp : {summary, snps, sets})
+        if (hts_close(fp) < 0) error("Failed to finish writing FinemappingMR output for %s", prefix.c_str());
+}
+
 } // namespace
 
 int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
@@ -155,6 +228,11 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     double susie_tol = 1e-3;
     bool susie_no_standardize = false;
     bool output_lbf = false; // also write per-variant log Bayes factors
+
+    bool do_fmmr = false;
+    fmmr::Options fmmr_opt;
+    std::string fmmr_rho_arg;
+    double fmmr_rho = std::numeric_limits<double>::quiet_NaN();
 
     // coloc.susie options
     bool run_coloc = false;
@@ -237,6 +315,16 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     LONG_DOUBLE_PARAM("coloc-p1", &coloc_p1, "Prior probability that a variant is causal for trait 1 only (default: 1e-4)")
     LONG_DOUBLE_PARAM("coloc-p2", &coloc_p2, "Prior probability that a variant is causal for trait 2 only (default: 1e-4)")
     LONG_DOUBLE_PARAM("coloc-p12", &coloc_p12, "Prior probability that a variant is causal for both traits (default: 5e-6)")
+
+    LONG_PARAM_GROUP("Single-locus FinemappingMR options", NULL)
+    LONG_PARAM("fmmr", &do_fmmr, "Fit the sample-overlap MR model with trait1 as exposure and trait2 as outcome")
+    LONG_STRING_PARAM("fmmr-rho", &fmmr_rho_arg, "Overlap correlation (default: Pearson correlation of the two adjusted traits on complete cases)")
+    LONG_INT_PARAM("fmmr-Lx", &fmmr_opt.Lx, "Maximum exposure effects (default: 10)")
+    LONG_INT_PARAM("fmmr-Ly", &fmmr_opt.Ly, "Maximum direct outcome effects (default: 10)")
+    LONG_INT_PARAM("fmmr-max-iter", &fmmr_opt.max_iter, "Maximum number of full variational updates (default: 1000)")
+    LONG_DOUBLE_PARAM("fmmr-tol", &fmmr_opt.tol, "Absolute tolerance on successive ELBO values (default: 1e-4)")
+    LONG_INT_PARAM("fmmr-samples", &fmmr_opt.samples, "Monte Carlo draws for the one-step variance correction (default: 1000)")
+    LONG_INT_PARAM("fmmr-seed", &fmmr_opt.seed, "Non-negative seed for the variance draws (default: 1)")
     END_LONG_PARAMS();
 
     pl.Add(new longParams("Available Options", longParameters));
@@ -275,6 +363,19 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     }
     if ( run_susie && susie_L < 1 ) {
         error("--susie-L must be >= 1 (got %d)", susie_L);
+    }
+    if (do_fmmr) {
+        if (fmmr_opt.Lx < 1 || fmmr_opt.Ly < 1 || fmmr_opt.max_iter < 1 || fmmr_opt.samples < 2 ||
+            !(fmmr_opt.tol > 0 && std::isfinite(fmmr_opt.tol)) || fmmr_opt.seed < 0)
+            error("--fmmr requires positive Lx, Ly, max-iter and tol, at least 2 variance draws and a non-negative seed");
+        if (!(susie_coverage > 0 && susie_coverage <= 1 && susie_min_abs_corr >= 0 && susie_min_abs_corr <= 1))
+            error("--fmmr requires credible-set coverage in (0,1] and purity in [0,1]");
+        if (!fmmr_rho_arg.empty()) {
+            char* end;
+            fmmr_rho = std::strtod(fmmr_rho_arg.c_str(), &end);
+            if (end == fmmr_rho_arg.c_str() || *end || !(std::abs(fmmr_rho) < 1))
+                error("--fmmr-rho must be a number strictly between -1 and 1");
+        }
     }
     if ( output_lbf && !run_susie ) {
         warning("--output-lbf is ignored without --susie");
@@ -450,6 +551,19 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     char region_buf[256];
     snprintf(region_buf, sizeof(region_buf), "%s_%d_%d", region_cbe.chrom.c_str(), region_cbe.beg1, region_cbe.end0);
     const std::string region_str(region_buf);
+
+    if (do_fmmr) {
+        // LOCO subtraction and post-adjustment RINT can reintroduce a covariate
+        // component. Use the same projection in the trait norms and rho as in G.
+        // X'Y already equals X'M_C Y because the genotype columns are residuals.
+        Eigen::MatrixXd projected_y;
+        if (input.pheno_transformed_after_cov && input.cov_resid) {
+            projected_y = Y;
+            input.cov_resid->residualize(projected_y);
+        }
+        run_fmmr(design, projected_y.size() ? projected_y : Y, XtY_std, input.geno_chunk.v_cpra, trait1, trait2,
+                region_str, outf, fmmr_opt, fmmr_rho, susie_coverage, susie_min_abs_corr);
+    }
 
     if ( run_susie && n_vars == 0 ) {
         // header-only outputs, so that the set of output files depends only on the options

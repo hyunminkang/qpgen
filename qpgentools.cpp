@@ -26,7 +26,7 @@ int32_t main(int32_t argc, char** argv) {
     LONG_COMMAND("pair-prs", &cmd_pair_prs, "Perform pairwise PRS generation based on summary statistics")
     LONG_COMMAND("rect-assoc", &cmd_rect_assoc, "Perform rectangular association analysis for multiple phenotypes and variants")
     LONG_COMMAND("region-assoc", &cmd_region_assoc, "Perform association analysis for a specific region and multiple phenotypes")
-    LONG_COMMAND("region-assoc-twotraits", &cmd_region_assoc_twotraits, "[Experimental] Region association, SuSiE fine-mapping and coloc.susie colocalization of two traits")
+    LONG_COMMAND("region-assoc-twotraits", &cmd_region_assoc_twotraits, "[Experimental] Two-trait association, SuSiE, colocalization and single-locus FinemappingMR")
     LONG_COMMAND("match-prs-pheno", &cmd_match_prs_pheno, "Match PRS and phenotype matrices based on overlapping samples and compute weights for each phenotype")
 
     LONG_COMMAND_GROUP("Utilities for sequence data", NULL)

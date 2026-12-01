@@ -18,7 +18,7 @@ static const double SUSIE_PRIOR_TOL = 1e-9;
 // susieR's susie_get_pip(prior_tol = 1e-9). Counting inactive effects would add
 // a spurious floor of 1 - (1 - 1/p)^{#inactive} to every variant (0.077 at p =
 // 100 with 8 inactive effects).
-static VectorXd reported_pip(const MatrixXd& alpha, const VectorXd& V) {
+VectorXd reported_pip(const MatrixXd& alpha, const VectorXd& V) {
     const int L = (int)alpha.rows();
     const int p = (int)alpha.cols();
     VectorXd pip(p);
@@ -1016,7 +1016,8 @@ SusieFit fit_susie_ash(SusieDesign& d, const VectorXd& y, const VectorXd& Xty, c
 // Minimum absolute correlation among a set of design columns. For large sets the
 // estimate is based on a random subsample of up to 100 columns (mirrors
 // susieR's get_purity()).
-static double set_purity(const std::vector<int32_t>& vars, SusieDesign& d) {
+static double set_purity(const std::vector<int32_t>& vars, SusieDesign& d,
+                         const std::vector<int32_t>* design_indices) {
     const int k = (int)vars.size();
     if (k <= 1) return 1.0;
 
@@ -1027,6 +1028,8 @@ static double set_purity(const std::vector<int32_t>& vars, SusieDesign& d) {
         use.resize(100);
     }
     const int m = (int)use.size();
+    if (design_indices)
+        for (int32_t& j : use) j = design_indices->at(j);
     // Pairwise inner products: looked up in the cached X'X when the design has
     // one, otherwise one symmetric rank-n update over the sampled columns (BLAS
     // dsyrk when available) rather than m(m-1)/2 separate length-n dot products.
@@ -1053,8 +1056,8 @@ static double set_purity(const std::vector<int32_t>& vars, SusieDesign& d) {
     return min_abs;
 }
 
-std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
-                                      double coverage, double min_abs_corr) {
+static std::vector<CredibleSet> get_cs(const SusieFit& fit, SusieDesign& d, double coverage,
+                                       double min_abs_corr, const std::vector<int32_t>* design_indices) {
     std::vector<CredibleSet> out;
     const int L = (int)fit.alpha.rows();
     const int p = (int)fit.alpha.cols();
@@ -1088,7 +1091,7 @@ std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
 
         // an effect that explains nothing spreads alpha ~ uniformly; its set will be
         // large with low purity and is filtered out below.
-        double purity = set_purity(vars, d);
+        double purity = set_purity(vars, d, design_indices);
         if (purity < min_abs_corr) continue;
 
         // de-duplicate: skip if an identical set was already reported
@@ -1112,6 +1115,17 @@ std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
         out.push_back(std::move(cs));
     }
     return out;
+}
+
+std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
+                                      double coverage, double min_abs_corr) {
+    return get_cs(fit, d, coverage, min_abs_corr, nullptr);
+}
+
+std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
+                                      double coverage, double min_abs_corr,
+                                      const std::vector<int32_t>& design_indices) {
+    return get_cs(fit, d, coverage, min_abs_corr, &design_indices);
 }
 
 // ---------------------------------------------------------------------------

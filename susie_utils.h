@@ -178,6 +178,11 @@ SusieFit fit_susie_ash(SusieDesign& d, const VectorXd& y, const VectorXd& Xty,
 // duplicate sets are removed.
 std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
                                       double coverage = 0.95, double min_abs_corr = 0.5);
+// For a fit on a subset, use these design column indices when computing LD.
+std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
+                                      double coverage, double min_abs_corr,
+                                      const std::vector<int32_t>& design_indices);
+VectorXd reported_pip(const MatrixXd& alpha, const VectorXd& V);
 
 // Bundle of everything a caller typically wants.
 struct SusieResult {
