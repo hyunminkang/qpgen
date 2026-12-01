@@ -100,6 +100,17 @@ int32_t cmd_rect_assoc(int32_t argc, char **argv)
         error("Output prefix (--out) is required");
     }
 
+    if ( !locof.empty() && !predf.empty() ) {
+        error("--loco and --pred cannot be used together: --loco takes a single .loco file, --pred a *_pred.list file");
+    }
+    if ( !pgenlistf.empty() && (!pgenf.empty() || !pivarf.empty() || !psamf.empty()) ) {
+        error("When --pgen-list is provided, --pgen, --pivar, and --psam should not be provided");
+    }
+    if ( pgenlistf.empty() && (pgenf.empty() || pivarf.empty() || psamf.empty()) ) {
+        error("Either --pgen-list or (--pgen, --pivar, and --psam) must be provided");
+    }
+    htsFile* wf = open_text_output(outf);
+
     // set up the association input object and configure the parameters. This is the
     // same plumbing cmd_region_assoc uses, and gives us the covariate-adjusted phenotype
     // matrix plus the overlapping sample IDs we need to load genotypes against.
@@ -115,9 +126,6 @@ int32_t cmd_rect_assoc(int32_t argc, char **argv)
     input.set_rint_after_adj(rint_after_adj);
     if ( !samplef.empty() ) {
         input.set_subset_sample_file(samplef.c_str());
-    }
-    if ( !locof.empty() && !predf.empty() ) {
-        error("--loco and --pred cannot be used together: --loco takes a single .loco file, --pred a *_pred.list file");
     }
     // LOCO predictions are subtracted per chromosome (apply_loco_chrom() below)
     if ( !predf.empty() ) {
@@ -144,16 +152,10 @@ int32_t cmd_rect_assoc(int32_t argc, char **argv)
     }
 
     if ( !pgenlistf.empty() ) {
-        if ( !pgenf.empty() || !pivarf.empty() || !psamf.empty() ) {
-            error("When --pgen-list is provided, --pgen, --pivar, and --psam should not be provided");
-        }
         input.process_pgenlist(pgenlistf.c_str(), phef.c_str(), pheno_format.c_str(), covf.c_str(), cov_format.c_str());
     }
-    else if ( !pgenf.empty() && !pivarf.empty() && !psamf.empty() ) {
-        input.process_single_pgen(pgenf.c_str(), pivarf.c_str(), psamf.c_str(), phef.c_str(), pheno_format.c_str(), covf.c_str(), cov_format.c_str());
-    }
     else {
-        error("Either --pgen-list or (--pgen, --pivar, and --psam) must be provided");
+        input.process_single_pgen(pgenf.c_str(), pivarf.c_str(), psamf.c_str(), phef.c_str(), pheno_format.c_str(), covf.c_str(), cov_format.c_str());
     }
 
     const int32_t n_overlapping_samples = (int32_t)input.overlapping_sample_ids.size();
@@ -200,11 +202,6 @@ int32_t cmd_rect_assoc(int32_t argc, char **argv)
     Eigen::RowVectorXd y_rss;
     bool use_y_rss = use_loco ? false : input.pheno_cov_rss(pheno_matrix.pheno_mat, y_rss);
 
-    // open the output file gz or plain based on the extension
-    htsFile* wf = hts_open(outf.c_str(), outf.substr(outf.length() - 3).compare(".gz") == 0 ? "wz" : "w");
-    if ( wf == NULL ) {
-        error("Cannot open output file %s for writing", outf.c_str());
-    }
     // write the header line
     hprintf(wf, "#CHROM\tGENPOS\tID\tALLELE0\tALLELE1\tA1FREQ\tN\tN_RR\tN_RA\tN_AA\tTEST");
     for(int32_t i = 0; i < pheno_matrix.pheno_ids.size(); ++i) {

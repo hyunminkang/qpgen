@@ -255,6 +255,10 @@ int32_t cmd_match_prs_pheno(int32_t argc, char **argv)
         error("--threads must be at least 1");
     }
 
+    htsFile* weights_out = weightf.empty() ? open_text_output(outf + ".weights.tsv.gz") : NULL;
+    htsFile* wf1 = open_text_output(outf + ".match.assigned.tsv.gz");
+    htsFile* wf2 = open_text_output(outf + ".match.all.tsv.gz");
+
     if ( n_threads > 1 ) {
         Eigen::setNbThreads(n_threads);
         notice("Setting number of threads to %d", n_threads);
@@ -539,15 +543,11 @@ int32_t cmd_match_prs_pheno(int32_t argc, char **argv)
             weights[i] = ( n_obs > 0 ) ? r / (double)n_obs : 0.0;
         }
 
-        htsFile* wf = hts_open((outf + ".weights.tsv.gz").c_str(), "wz");
-        if ( wf == NULL ) {
-            error("Cannot open output file %s.weights.tsv for writing", outf.c_str());
-        }
-        hprintf(wf, "Trait\tWeight\tN.Obs\n");
+        hprintf(weights_out, "Trait\tWeight\tN.Obs\n");
         for ( int32_t i = 0; i < weights.size(); ++i) {
-            hprintf(wf, "%s\t%.6f\t%d\n", pheno_matrix.pheno_ids[i].c_str(), weights[i], n_obs_per_trait[i]);
+            hprintf(weights_out, "%s\t%.6f\t%d\n", pheno_matrix.pheno_ids[i].c_str(), weights[i], n_obs_per_trait[i]);
         }
-        hts_close(wf);
+        hts_close(weights_out);
     }
     else {
         notice("Using provided weights for each phenotype from %s", weightf.c_str());
@@ -746,16 +746,6 @@ int32_t cmd_match_prs_pheno(int32_t argc, char **argv)
     // Apply column-wise standardization
     standardize_matrix_columns_inplace(all_pair_z);
 
-    // open the output file gz or plain based on the extension
-    htsFile* wf1 = hts_open((outf + ".match.assigned.tsv.gz").c_str(), "wz");
-    if ( wf1 == NULL ) {
-        error("Cannot open output file %s.match.assigned.tsv.gz for writing", outf.c_str());
-    }
-    htsFile* wf2 = hts_open((outf + ".match.all.tsv.gz").c_str(), "wz");
-    if ( wf2 == NULL ) {
-        error("Cannot open output file %s.match.all.tsv.gz for writing", outf.c_str());
-    }
- 
     // write the header line
     hprintf(wf1, "ID.Pheno\tN.Traits\tMatchStatus\tID.self\tZ.self\tCOR.self\tRank.self\n");
     hprintf(wf2, "ID.Pheno\tN.Traits\tMatchStatus\tID.self\tZ.self\tCOR.self\tRank.self\tID.1st\tZ.1st\tCOR.1st\tID.2nd\tZ.2nd\tCOR.2nd\tID.3rd\tZ.3rd\tCOR.3rd\tID.4th\tZ.4th\tCOR.4th\tID.5th\tZ.5th\tCOR.5th\n");

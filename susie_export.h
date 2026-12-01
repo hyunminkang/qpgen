@@ -55,6 +55,7 @@
 //   double[K]   var_y         sample variance of y, y'y/(n-1)
 
 #include "Eigen/Dense"
+#include "htslib/bgzf.h"
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -85,6 +86,17 @@ void write_suff_stats(const char* path, const RegionMeta& meta,
 
 // Write RSS summary statistics. R is p x p; z, bhat, shat are p x K; var_y has length K.
 void write_rss_stats(const char* path, const RegionMeta& meta,
+                     const Eigen::MatrixXd& R, const Eigen::MatrixXd& z,
+                     const Eigen::MatrixXd& bhat, const Eigen::MatrixXd& shat,
+                     const Eigen::VectorXd& var_y);
+
+// Open an export before computing its statistics. Each writer consumes the
+// opened stream and checks the final close, including delayed BGZF write errors.
+BGZF* open_stats_output(const char* path);
+void write_suff_stats(BGZF* stream, const char* path, const RegionMeta& meta,
+                      const Eigen::MatrixXd& XtX, const Eigen::MatrixXd& Xty,
+                      const Eigen::VectorXd& yty);
+void write_rss_stats(BGZF* stream, const char* path, const RegionMeta& meta,
                      const Eigen::MatrixXd& R, const Eigen::MatrixXd& z,
                      const Eigen::MatrixXd& bhat, const Eigen::MatrixXd& shat,
                      const Eigen::VectorXd& var_y);

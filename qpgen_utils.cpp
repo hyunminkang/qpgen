@@ -2,6 +2,13 @@
 
 #include <map>
 
+htsFile* open_text_output(const std::string& path) {
+    const bool gz = path.size() >= 3 && path.compare(path.size() - 3, 3, ".gz") == 0;
+    htsFile* out = hts_open(path.c_str(), gz ? "wz" : "w");
+    if (!out) error("Cannot open output file %s for writing", path.c_str());
+    return out;
+}
+
 // identify overlapping IDS from list1 and list2, and store sorted overlapping IDs in overlapping_ids
 int32_t identify_overlapping_ids(const std::vector<std::string>& list1, const std::vector<std::string>& list2, std::vector<std::string>& overlapping_ids) {
     std::map<std::string, std::pair<int32_t, int32_t> > id2cnt;

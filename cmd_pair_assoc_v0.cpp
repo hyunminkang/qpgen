@@ -68,6 +68,11 @@ int32_t cmd_pair_assoc_v0(int32_t argc, char **argv)
     pl.Read(argc, argv);
     pl.Status();
 
+    if ( outf.empty() ) {
+        error("Output file (--out) is required");
+    }
+    htsFile* wf = open_text_output(outf);
+
     // open the Plink file
     PgenIdxReader pr;
     if (!pr.prep_pgen(pgenf.c_str(), pivarf.c_str(), psamf.c_str()))
@@ -338,11 +343,6 @@ int32_t cmd_pair_assoc_v0(int32_t argc, char **argv)
     notice("Reading the trait-variant/region pairs from %s", pairf.c_str());
     int32_t n_pairs = 0;
 
-    // open the output file gz or plain based on the extension
-    htsFile* wf = hts_open(outf.c_str(), outf.substr(outf.length() - 3).compare(".gz") == 0 ? "wz" : "w");
-    if ( wf == NULL ) {
-        error("Cannot open output file %s for writing", outf.c_str());
-    }
     // write the header line
     hprintf(wf, "#TRAIT\tCHROM\tPOS\tID\tREF\tALT\tAF\tINFO\tN\tBETA\tSE\tTSTAT\tLOG10P");
     if ( !skip_rint ) {

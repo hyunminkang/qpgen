@@ -174,6 +174,15 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
     if ( region.empty() ) {
         error("Region (--region) is required");
     }
+    if ( pgenlistf.empty() && (pgenf.empty() || pivarf.empty() || psamf.empty()) ) {
+        error("Either --pgen-list or --pgen, --pivar, and --psam must be provided");
+    }
+    if ( !traitf.empty() && !traits.empty() ) {
+        error("Cannot provide both --traits and --traitf");
+    }
+    if ( traitf.empty() && traits.empty() ) {
+        error("Either --traits or --traitf must be provided");
+    }
     
     // set up the association input object and configure the parameters
     ind_assoc_input input;
@@ -191,6 +200,9 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
     if ( !locof.empty() && !predf.empty() ) {
         error("Specify only one of --loco (single .loco file) and --pred (*_pred.list file)");
     }
+    const std::string assoc_path = outf + assoc_suffix;
+    htsFile* wf = open_text_output(assoc_path);
+
     if ( !predf.empty() ) {
         input.set_loco(predf.c_str(), region_cbe.chrom.c_str(), ind_assoc_input::LOCO_PRED_LIST);
     }
@@ -202,18 +214,12 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
     }
     if ( !traitf.empty() ) {
         input.set_subset_pheno_file(traitf.c_str());
-        if ( !traits.empty() ) {
-            error("Cannot provide both --traits and --traitf");
-        }
     }
-    else if ( !traits.empty() ) {
+    else {
         // split the trait string by comma and set the subset phenotype IDs
         std::vector<std::string> subset_pheno_ids;
         split(subset_pheno_ids, ",", traits);
         input.set_subset_pheno_ids(subset_pheno_ids);
-    }
-    else {
-        error("Either --traits or --traitf must be provided");
     }
 
     // register missing-value strings before the phenotype/covariate files are read,
@@ -225,12 +231,9 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
     if ( !pgenlistf.empty() ) { // list is provided
         input.process_pgenlist(pgenlistf.c_str(), phef.c_str(), pheno_format.c_str(), covf.c_str(), cov_format.c_str());
     }
-    else if ( !pgenf.empty() && !pivarf.empty() && !psamf.empty() ) { // single pgen file is provided
+    else { // single pgen file is provided
         input.process_single_pgen(pgenf.c_str(), pivarf.c_str(), psamf.c_str(), phef.c_str(), pheno_format.c_str(), covf.c_str(), cov_format.c_str());
     }
-    else {
-        error("Either --pgen-list or --pgen, --pivar, and --psam must be provided");
-    }    
 
     // read chunk of genotype based on the region
     notice("icol_pivar_idx: %d", input.mpr.get_icol_pivar_idx());
@@ -243,6 +246,16 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
     if ( n_loaded_vars >= max_allowed_vars ) {
         error("Maximum number of allowed variants reached. Please increase the --max-chunk-vars parameter to a larger value (current value: %d)");
     }
+
+    // Optional reports exist only for nonempty regions. Open them before
+    // calculating association statistics, constructing LD matrices or fitting SuSiE.
+    const bool has_variants = n_loaded_vars > 0;
+    const std::string cs_path = outf + susie_cs_suffix, lbf_path = outf + susie_lbf_suffix;
+    const std::string suff_path = outf + suff_suffix, rss_path = outf + rss_suffix;
+    htsFile* wcs = has_variants && run_susie ? open_text_output(cs_path) : nullptr;
+    htsFile* wlbf = wcs && output_lbf ? open_text_output(lbf_path) : nullptr;
+    BGZF* wsuff = has_variants && out_suff ? susie_export::open_stats_output(suff_path.c_str()) : nullptr;
+    BGZF* wrss = has_variants && out_rss ? susie_export::open_stats_output(rss_path.c_str()) : nullptr;
 
     // The marginal regression below assumes mean-centered phenotypes (it uses
     // y'y - (x'y)^2/x'x as the residual sum of squares). Covariate adjustment
@@ -314,11 +327,6 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
     }
     // write the results
 
-    std::string assoc_outf = outf + assoc_suffix;
-    htsFile* wf = hts_open(assoc_outf.c_str(), assoc_outf.substr(assoc_outf.length() - 3).compare(".gz") == 0 ? "wz" : "w");
-    if ( wf == NULL ) {
-        error("Cannot open output file %s for writing", outf.c_str());
-    }
     // write the header line
     hprintf(wf, "#CHROM\tGENPOS\tID\tALLELE0\tALLELE1\tA1FREQ\tN\tN_RR\tN_RA\tN_AA\tTEST");
     const char* stat_name = score_test ? "ZSTAT" : "TSTAT";
@@ -399,8 +407,7 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
 
             if ( out_suff ) {
                 const Eigen::VectorXd yty = y_sq_norms.transpose(); // K
-                std::string suff_path = outf + suff_suffix;
-                susie_export::write_suff_stats(suff_path.c_str(), meta, XtX, XtY, yty);
+                susie_export::write_suff_stats(wsuff, suff_path.c_str(), meta, XtX, XtY, yty);
                 notice("Sufficient statistics (X'X, X'y, y'y, n=%d) written to %s", n, suff_path.c_str());
             }
             if ( out_rss ) {
@@ -415,8 +422,7 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
                     }
                 }
                 Eigen::VectorXd var_y = y_sq_norms.transpose() / (double)(n - 1);
-                std::string rss_path = outf + rss_suffix;
-                susie_export::write_rss_stats(rss_path.c_str(), meta, R, z, bhat, shat, var_y);
+                susie_export::write_rss_stats(wrss, rss_path.c_str(), meta, R, z, bhat, shat, var_y);
                 notice("RSS summary statistics (z, R, bhat, shat, var_y, n=%d) written to %s", n, rss_path.c_str());
             }
         }
@@ -484,21 +490,11 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
             const std::string region_str(region_buf);
 
             // credible-set output: one row per variant that belongs to a credible set
-            std::string cs_path = outf + susie_cs_suffix;
-            htsFile* wcs = hts_open(cs_path.c_str(), cs_path.substr(cs_path.length() - 3).compare(".gz") == 0 ? "wz" : "w");
-            if ( wcs == NULL )
-                error("Cannot open SuSiE credible-set output file %s", cs_path.c_str());
             hprintf(wcs, "#trait\tvariant\tpip\tcs_id\talpha\tregion\tn_region_vars\tcs_size\tcs_lbf\tvar_lbf\tmu\tmu2\taf\tn\tbeta\tse\tlog10p\n");
 
             // optional per-variant LBF output: one row per variant, one column per single effect
             const int32_t L_eff = std::max(1, std::min(susie_L, n_vars));
-            htsFile* wlbf = NULL;
-            std::string lbf_path;
-            if ( output_lbf ) {
-                lbf_path = outf + susie_lbf_suffix;
-                wlbf = hts_open(lbf_path.c_str(), lbf_path.substr(lbf_path.length() - 3).compare(".gz") == 0 ? "wz" : "w");
-                if ( wlbf == NULL )
-                    error("Cannot open SuSiE LBF output file %s", lbf_path.c_str());
+            if ( wlbf ) {
                 hprintf(wlbf, "#trait\tvariant\tregion\tn_region_vars\taf\tpip");
                 // inf/ash: report per-variant unmappable-effect posterior mean
                 if ( has_theta ) hprintf(wlbf, "\ttheta");

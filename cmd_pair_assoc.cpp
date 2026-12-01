@@ -424,25 +424,29 @@ int32_t cmd_pair_assoc(int32_t argc, char **argv)
         error("--cov-names requires --cov");
     }
 
+    if ( !locof.empty() && !predf.empty() ) {
+        error("--loco and --pred cannot be used together: --loco takes a single .loco file, --pred a *_pred.list file");
+    }
+    if ( outf.empty() ) {
+        error("Output file (--out) is required");
+    }
+    if ( !pgenlistf.empty() && (!pgenf.empty() || !pivarf.empty() || !psamf.empty()) ) {
+        error("When --pgen-list is provided, --pgen, --pivar, and --psam should not be provided");
+    }
+    if ( pgenlistf.empty() && (pgenf.empty() || pivarf.empty() || psamf.empty()) ) {
+        error("When --pgen-list is not provided, --pgen, --pivar, and --psam should be provided");
+    }
+    htsFile* wf = open_text_output(outf);
+
     // open the Plink file
     MultiPgenIdxReader mpr;
-    if ( !pgenlistf.empty() ) { // list is provided
-        if ( pgenf.empty() && pivarf.empty() && psamf.empty() ) {
-            if ( !mpr.prep_pgen_list(pgenlistf.c_str()) ) {
-                error("Failed to prepare pgen files with the following list file: %s", pgenlistf.c_str());
-            }
-        }
-        else {
-            error("When --pgen-list is provided, --pgen, --pivar, and --psam should not be provided");
+    if ( !pgenlistf.empty() ) {
+        if ( !mpr.prep_pgen_list(pgenlistf.c_str()) ) {
+            error("Failed to prepare pgen files with the following list file: %s", pgenlistf.c_str());
         }
     }
-    else {
-        if ( pgenf.empty() || pivarf.empty() || psamf.empty() ) {
-            error("When --pgen-list is not provided, --pgen, --pivar, and --psam should be provided");
-        }
-        if ( !mpr.set_single_chunk_pgen(pgenf.c_str(), pivarf.c_str(), psamf.c_str()) ) {
-            error("Failed to add pgen files with the following files:\n%s\n%s\n%s", pgenf.c_str(), pivarf.c_str(), psamf.c_str());
-        }
+    else if ( !mpr.set_single_chunk_pgen(pgenf.c_str(), pivarf.c_str(), psamf.c_str()) ) {
+        error("Failed to add pgen files with the following files:\n%s\n%s\n%s", pgenf.c_str(), pivarf.c_str(), psamf.c_str());
     }
     mpr.set_jump_thres_bp(jump_thres_bp);
     mpr.set_icol_pivar_idx(icol_pivar_idx - 1); // convert to 0-based index
@@ -585,11 +589,6 @@ int32_t cmd_pair_assoc(int32_t argc, char **argv)
     notice("Reading the trait-variant/region pairs from %s", pairf.c_str());
     int32_t n_pairs = 0;
 
-    // open the output file gz or plain based on the extension
-    htsFile* wf = hts_open(outf.c_str(), outf.substr(outf.length() - 3).compare(".gz") == 0 ? "wz" : "w");
-    if ( wf == NULL ) {
-        error("Cannot open output file %s for writing", outf.c_str());
-    }
     // write the header line
     hprintf(wf, "TRAIT\tCHROM\tGENPOS\tID\tALLELE0\tALLELE1\tA1FREQ\tN\tN_RR\tN_RA\tN_AA\tINFO\tBETA\tSE\tTSTAT\tLOG10P");
     if ( !skip_rint ) {
@@ -669,9 +668,6 @@ int32_t cmd_pair_assoc(int32_t argc, char **argv)
     notice("Finished reading %d trait-%s pairs across %zu traits", n_pairs, region_mode ? "region" : "variant", region_mode ? region_map.size() : pair_map.size());
 
     // LOCO: the .loco file of each tested trait
-    if ( !locof.empty() && !predf.empty() ) {
-        error("--loco and --pred cannot be used together: --loco takes a single .loco file, --pred a *_pred.list file");
-    }
     std::map<int32_t, std::string> loco_path_of; // phe_idx -> .loco file
     if ( !locof.empty() || !predf.empty() ) {
         std::vector<int32_t> tested;

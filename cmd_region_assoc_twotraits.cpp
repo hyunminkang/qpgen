@@ -99,17 +99,16 @@ ColocPairResult coloc_bf_pair(const std::vector<double>& l1, const std::vector<d
     return res;
 }
 
-htsFile* open_out(const std::string& path) {
-    const bool gz = path.length() >= 3 && path.compare(path.length() - 3, 3, ".gz") == 0;
-    htsFile* wf = hts_open(path.c_str(), gz ? "wz" : "w");
-    if ( wf == NULL ) error("Cannot open output file %s for writing", path.c_str());
-    return wf;
-}
+struct FmmrOutputs {
+    htsFile* summary;
+    htsFile* snps;
+    htsFile* sets;
+};
 
 void run_fmmr(susie::SusieDesign& design, const Eigen::MatrixXd& y,
              const Eigen::MatrixXd& xty, const std::vector<cpra_t>& variants,
              const std::string& exposure, const std::string& outcome,
-             const std::string& region, const std::string& prefix,
+             const std::string& region, const FmmrOutputs& outputs,
              const fmmr::Options& opt, double supplied_rho, double coverage, double purity) {
     std::vector<int32_t> usable;
     for (int j = 0; j < design.p(); ++j)
@@ -145,9 +144,9 @@ void run_fmmr(susie::SusieDesign& design, const Eigen::MatrixXd& y,
         notice("Skipping FinemappingMR: no usable variants; writing header-only outputs");
     }
 
-    htsFile* summary = open_out(prefix + ".fmmr.tsv.gz");
-    htsFile* snps = open_out(prefix + ".fmmr.snp.tsv.gz");
-    htsFile* sets = open_out(prefix + ".fmmr.cs.tsv.gz");
+    htsFile* summary = outputs.summary;
+    htsFile* snps = outputs.snps;
+    htsFile* sets = outputs.sets;
     hprintf(summary, "#exposure\toutcome\tregion\tn\tnsnps\trho\tgamma\tgamma_var\tgamma_total_var\tgamma_total_var_conservative\tniter\tconverged\telbo_shifted\tn_active_b\tn_active_a\n");
     hprintf(snps, "#variant\tz_x\tz_y\tpip_b\tpip_a\tmean_b\tmean_a\n");
     hprintf(sets, "#component\teffect\tvariant\talpha\tcs_size\tcoverage\tpurity\n");
@@ -174,8 +173,6 @@ void run_fmmr(susie::SusieDesign& design, const Eigen::MatrixXd& y,
             }
         }
     }
-    for (auto* fp : {summary, snps, sets})
-        if (hts_close(fp) < 0) error("Failed to finish writing FinemappingMR output for %s", prefix.c_str());
 }
 
 } // namespace
@@ -410,6 +407,26 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     if ( !loco1f.empty() && !predf.empty() ) {
         error("Specify only one of --loco1/--loco2 (.loco file per trait) and --pred (*_pred.list file)");
     }
+    if ( pgenlistf.empty() && (pgenf.empty() || pivarf.empty() || psamf.empty()) )
+        error("Either --pgen-list or --pgen, --pivar, and --psam must be provided");
+
+    // Open all requested outputs before reading the samples or genotypes.
+    const std::string cs_path = outf + susie_cs_suffix;
+    const std::string lbf_path = outf + susie_lbf_suffix;
+    const std::string coloc_path = outf + coloc_suffix;
+    const std::string coloc_snp_path = outf + coloc_snp_suffix;
+    htsFile* wf = open_text_output(outf + assoc_suffix);
+    htsFile* wcs = run_susie ? open_text_output(cs_path) : nullptr;
+    htsFile* wlbf = run_susie && output_lbf ? open_text_output(lbf_path) : nullptr;
+    htsFile* wco = run_coloc ? open_text_output(coloc_path) : nullptr;
+    htsFile* wsnp = run_coloc ? open_text_output(coloc_snp_path) : nullptr;
+    FmmrOutputs fmmr_outputs{};
+    if (do_fmmr) {
+        fmmr_outputs.summary = open_text_output(outf + ".fmmr.tsv.gz");
+        fmmr_outputs.snps = open_text_output(outf + ".fmmr.snp.tsv.gz");
+        fmmr_outputs.sets = open_text_output(outf + ".fmmr.cs.tsv.gz");
+    }
+
     if ( !loco1f.empty() ) {
         std::map<std::string, std::string> trait2loco;
         trait2loco[trait1] = loco1f;
@@ -438,11 +455,8 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     if ( !pgenlistf.empty() ) { // list is provided
         input.process_pgenlist(pgenlistf.c_str(), phef.c_str(), pheno_format.c_str(), covf.c_str(), cov_format.c_str());
     }
-    else if ( !pgenf.empty() && !pivarf.empty() && !psamf.empty() ) { // single pgen file is provided
+    else { // single pgen file is provided
         input.process_single_pgen(pgenf.c_str(), pivarf.c_str(), psamf.c_str(), phef.c_str(), pheno_format.c_str(), covf.c_str(), cov_format.c_str());
-    }
-    else {
-        error("Either --pgen-list or --pgen, --pivar, and --psam must be provided");
     }
 
     // read all genotypes of the region as one single chunk
@@ -520,7 +534,6 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     }
 
     {
-        htsFile* wf = open_out(outf + assoc_suffix);
         hprintf(wf, "#CHROM\tGENPOS\tID\tALLELE0\tALLELE1\tA1FREQ\tN\tN_RR\tN_RA\tN_AA\tTEST");
         const char* stat_name = score_test ? "ZSTAT" : "TSTAT";
         for(int32_t t = 0; t < n_traits; ++t) {
@@ -562,27 +575,25 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
             input.cov_resid->residualize(projected_y);
         }
         run_fmmr(design, projected_y.size() ? projected_y : Y, XtY_std, input.geno_chunk.v_cpra, trait1, trait2,
-                region_str, outf, fmmr_opt, fmmr_rho, susie_coverage, susie_min_abs_corr);
+                region_str, fmmr_outputs, fmmr_opt, fmmr_rho, susie_coverage, susie_min_abs_corr);
+        for (auto* fp : {fmmr_outputs.summary, fmmr_outputs.snps, fmmr_outputs.sets})
+            if (hts_close(fp) < 0) error("Failed to finish writing FinemappingMR output for %s", outf.c_str());
     }
 
     if ( run_susie && n_vars == 0 ) {
         // header-only outputs, so that the set of output files depends only on the options
         notice("Skipping SuSiE%s: no variants loaded in the region; writing header-only output", run_coloc ? " and coloc" : "");
-        htsFile* w = open_out(outf + susie_cs_suffix);
-        hprintf(w, "#trait\tvariant\tpip\tcs_id\talpha\tregion\tn_region_vars\tcs_size\tcs_lbf\tvar_lbf\tmu\tmu2\taf\tn\tbeta\tse\tlog10p\n");
-        hts_close(w);
+        hprintf(wcs, "#trait\tvariant\tpip\tcs_id\talpha\tregion\tn_region_vars\tcs_size\tcs_lbf\tvar_lbf\tmu\tmu2\taf\tn\tbeta\tse\tlog10p\n");
+        hts_close(wcs);
         if ( output_lbf ) {
-            w = open_out(outf + susie_lbf_suffix);
-            hprintf(w, "#trait\tvariant\tregion\tn_region_vars\taf\tpip\tlbf.L1\n");
-            hts_close(w);
+            hprintf(wlbf, "#trait\tvariant\tregion\tn_region_vars\taf\tpip\tlbf.L1\n");
+            hts_close(wlbf);
         }
         if ( run_coloc ) {
-            w = open_out(outf + coloc_suffix);
-            hprintf(w, "#trait1\ttrait2\tregion\tnsnps\tcs1\tcs2\tidx1\tidx2\thit1\thit2\tcs1_size\tcs2_size\tn_shared\tPP.H0\tPP.H1\tPP.H2\tPP.H3\tPP.H4\n");
-            hts_close(w);
-            w = open_out(outf + coloc_snp_suffix);
-            hprintf(w, "#variant\tlbf1.max\tlbf2.max\n");
-            hts_close(w);
+            hprintf(wco, "#trait1\ttrait2\tregion\tnsnps\tcs1\tcs2\tidx1\tidx2\thit1\thit2\tcs1_size\tcs2_size\tn_shared\tPP.H0\tPP.H1\tPP.H2\tPP.H3\tPP.H4\n");
+            hts_close(wco);
+            hprintf(wsnp, "#variant\tlbf1.max\tlbf2.max\n");
+            hts_close(wsnp);
         }
     }
     else if ( run_susie ) {
@@ -593,17 +604,11 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
         sopt.standardize = !susie_no_standardize; // already applied by the shared design
 
         // credible-set output: one row per variant that belongs to a credible set
-        const std::string cs_path = outf + susie_cs_suffix;
-        htsFile* wcs = open_out(cs_path);
         hprintf(wcs, "#trait\tvariant\tpip\tcs_id\talpha\tregion\tn_region_vars\tcs_size\tcs_lbf\tvar_lbf\tmu\tmu2\taf\tn\tbeta\tse\tlog10p\n");
 
         // optional per-variant LBF output: one row per variant, one column per single effect
         const int32_t L_eff = std::max(1, std::min(susie_L, n_vars));
-        htsFile* wlbf = NULL;
-        std::string lbf_path;
         if ( output_lbf ) {
-            lbf_path = outf + susie_lbf_suffix;
-            wlbf = open_out(lbf_path);
             hprintf(wlbf, "#trait\tvariant\tregion\tn_region_vars\taf\tpip");
             for(int32_t l = 0; l < L_eff; ++l) hprintf(wlbf, "\tlbf.L%d", l + 1);
             hprintf(wlbf, "\n");
@@ -705,9 +710,6 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
             return v;
         };
 
-        const std::string coloc_path = outf + coloc_suffix;
-        const std::string coloc_snp_path = outf + coloc_snp_suffix;
-        htsFile* wco = open_out(coloc_path);
         hprintf(wco, "#trait1\ttrait2\tregion\tnsnps\tcs1\tcs2\tidx1\tidx2\thit1\thit2\tcs1_size\tcs2_size\tn_shared\tPP.H0\tPP.H1\tPP.H2\tPP.H3\tPP.H4\n");
 
         const int32_t n_cs1 = (int32_t)r1.cs.size();
@@ -767,7 +769,6 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
         hts_close(wco);
 
         // per-variant output: P(variant is the shared causal variant | H4) of every pair
-        htsFile* wsnp = open_out(coloc_snp_path);
         hprintf(wsnp, "#variant\tlbf1.max\tlbf2.max");
         for(const std::string& label : pair_labels) hprintf(wsnp, "\tSNP.PP.H4.%s", label.c_str());
         hprintf(wsnp, "\n");

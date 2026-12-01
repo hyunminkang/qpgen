@@ -9,6 +9,9 @@
 #include "qgenlib/hts_utils.h"
 #include "qpgen.h"
 
+// Open a text output once, using BGZF for .gz and plain text otherwise.
+htsFile* open_text_output(const std::string& path);
+
 // identify overlapping IDS from list1 and list2, and store sorted overlapping IDs in overlapping_ids
 // Field delimiter of user-supplied tables (phenotype, covariate and PRS matrices, pair files,
 // sample, trait and variant lists): a tab by default, or a single space with --space-delim.
