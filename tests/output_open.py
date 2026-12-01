@@ -27,7 +27,8 @@ if __name__ == "__main__":
     region = [*genotype, "--pheno", "missing.pheno", "--region", "1:10-20"]
     paired = [*region, "--trait1", "X", "--trait2", "Y", "--susie", "--output-lbf", "--coloc", "--fmmr"]
     for suffix in (".assoc.tsv.gz", ".susie.cs.tsv.gz", ".susie.lbf.tsv.gz", ".coloc.tsv.gz",
-                   ".coloc.snp.tsv.gz", ".fmmr.tsv.gz", ".fmmr.snp.tsv.gz", ".fmmr.cs.tsv.gz"):
+                   ".coloc.snp.tsv.gz", ".fmmr.tsv.gz", ".fmmr.snp.tsv.gz", ".fmmr.cs.tsv.gz",
+                   ".fmmr.components.tsv.gz", ".fmmr.lbf.tsv.gz"):
         expect_output_error(binary, "region-assoc-twotraits", paired, suffix)
     expect_output_error(binary, "region-assoc-twotraits", [*paired, "--coloc-snp-suffix", ".custom"], ".custom")
 

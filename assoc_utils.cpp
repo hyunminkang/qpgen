@@ -1978,8 +1978,9 @@ int32_t ind_assoc_input::load_genotype_chunk(const char* chrom, int32_t beg, int
     }
 
     geno_chunk.clear();
+    // Count genotyped participants before filling missing values with the variant mean.
+    mpr.set_mean_impute_dosage(false);
     const std::vector<int32_t>& int_buf = mpr.get_int_buf();
-    const double* dbl_buf = mpr.get_dbl_buf();
     int32_t n_col_est = 10;
     geno_chunk.geno_mat.resize(n_overlapping_samples, n_col_est);
     geno_chunk.geno_mask.resize(n_overlapping_samples, n_col_est);
@@ -2007,99 +2008,34 @@ int32_t ind_assoc_input::load_genotype_chunk(const char* chrom, int32_t beg, int
             geno_chunk.geno_mask.conservativeResize(n_overlapping_samples, n_col_est * 2);
             n_col_est *= 2;
         }
+        // Each per-file reader owns its dosage buffer, so fetch it after each read.
+        const double* ref_dosages = mpr.get_dbl_buf();
         int32_t an = 0;
-        double ac = 0;
-        bool skip  = false;
-        if ( mpr.is_dosage_present() ) {
-            if ( dbl_buf == NULL) {
-                dbl_buf = mpr.get_dbl_buf();
-            }
-            double sumsq = 0;
-            for(int32_t i =0; i < n_overlapping_samples; ++i) {
-                double ds = 2.0 - dbl_buf[i];
-                geno_chunk.geno_mat(i, icol) = ds;
-                geno_chunk.geno_mask(i, icol) = true; // not missing
-                ac += ds;
-                an += 2;
-                ++gcs[(ds < 0.5) ? 0 : ( (ds < 1.5) ? 1 : 2 )];
-                sumsq += (ds * ds);
-            }
-            if ( ac == 0 || an == ac ) {
-                skip = true; // skip monomorphic variants
-            }
-            else if ( ac < min_ac || ac > max_ac || ac < min_af * an || ac > max_af * an ) {
-                skip = true; // skip variants outside the specified allele count/frequency range
-            }
-            else {
-                double info = ( sumsq / 2.0 * an - 4.0 * ac * ac ) / ( 2.0 * ac * ( an - ac ) );
-                geno_chunk.infos.push_back(info);
-            }
+        double ac = 0.0, sumsq = 0.0;
+        for (int32_t i = 0; i < n_overlapping_samples; ++i) {
+            const double ref = ref_dosages ? ref_dosages[i] : int_buf[i];
+            geno_chunk.geno_mask(i, icol) = ref >= 0;
+            if (ref < 0) continue;
+            const double alt = 2.0 - ref;
+            geno_chunk.geno_mat(i, icol) = alt;
+            ac += alt;
+            an += 2;
+            sumsq += alt * alt;
+            ++gcs[(alt < 0.5) ? 0 : ((alt < 1.5) ? 1 : 2)];
         }
-        else {
-            for(int32_t i = 0; i < n_overlapping_samples; ++i) {
-                switch(int_buf[i]) { // make sure to convert 1-based index to 0-based
-                case 0:
-                    an += 2;
-                    ac += 2;
-                    ++gcs[2];
-                    break;
-                case 1:
-                    an += 2;
-                    ++ac;
-                    ++gcs[1];
-                    break;
-                case 2:
-                    an += 2;
-                    ++gcs[0];
-                    break;
-                }
+        if ( ac > 0 && ac < an && ac >= min_ac && ac <= max_ac && ac >= min_af * an && ac <= max_af * an ) {
+            const double mean = 2.0 * ac / an;
+            const double info = (sumsq / (an / 2.0) - mean * mean) / (mean * (2.0 - mean) / 2.0);
+            geno_chunk.infos.push_back(info);
+            for (int32_t i = 0; i < n_overlapping_samples; ++i) {
+                geno_chunk.geno_mat(i, icol) = geno_chunk.geno_mask(i, icol) ? geno_chunk.geno_mat(i, icol) - mean : 0.0;
             }
-            if ( ac == 0 || an == ac ) {
-                skip = true; // skip monomorphic variants
-            }
-            else if ( ac < min_ac || ac > max_ac || ac < min_af * an || ac > max_af * an ) {
-                skip = true; // skip variants outside the specified allele count/frequency range
-            }
-            else {
-                double mean = (double)ac / (double)an * 2.0;
-                double info = ((4.0 * gcs[2] + gcs[1])/(an/2.0) - mean * mean) / (mean * (2.0 - mean) / 2.0);
-                geno_chunk.infos.push_back(info);
-                for(int32_t i = 0; i < n_overlapping_samples; ++i) {
-                    switch(int_buf[i]) {
-                    case 0:
-                        geno_chunk.geno_mat(i, icol) = 2.0 - mean; // homalt
-                        geno_chunk.geno_mask(i, icol) = true; // not missing
-                        break;
-                    case 1:
-                        geno_chunk.geno_mat(i, icol) = 1.0 - mean; // het
-                        geno_chunk.geno_mask(i, icol) = true; // not missing
-                        break;
-                    case 2:
-                        geno_chunk.geno_mat(i, icol) = 0.0 - mean; // homref
-                        geno_chunk.geno_mask(i, icol) = true; // not missing
-                        break;
-                    default:
-                        geno_chunk.geno_mat(i, icol) = 0; // missing - mean imputation
-                        geno_chunk.geno_mask(i, icol) = false; // missing
-                        ++geno_chunk.n_geno_missing;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if ( !skip ) {
-            geno_chunk.v_cpra.push_back(cpra_t(cpra_s.c_str())); 
-            geno_chunk.var_cnts.push_back(var_cnt_t(an, ac, gcs[0], gcs[1], gcs[2]));
-            // geno_chunk.acs.push_back(ac);
-            // geno_chunk.ans.push_back(an);
-            // geno_chunk.gc0s.push_back(gcs[0]);
-            // geno_chunk.gc1s.push_back(gcs[1]);
-            // geno_chunk.gc2s.push_back(gcs[2]);
+            geno_chunk.n_geno_missing += n_overlapping_samples - an / 2;
+            geno_chunk.v_cpra.emplace_back(cpra_s.c_str());
+            geno_chunk.var_cnts.emplace_back(an, ac, gcs[0], gcs[1], gcs[2]);
             ++icol;
         }
         else {
-            //++nskip;
             ++geno_chunk.n_skipped;
         }
 

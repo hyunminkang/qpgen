@@ -305,18 +305,15 @@ protected:
     int32_t nthreads;
     int32_t idx_cur_reader;  // current reader index
     int32_t icol_pivar_idx;   // column index for the variant ID in the pvar file (0-based)
-    double* dbl_buf;
     std::vector<int32_t> int_buf;
-    bool dosage_present; // true if dosage is present in the pgen file
     bool single_chunk_mode;   // true if the loci are in a single chunk
 
 public:
-    MultiPgenIdxReader() : jump_thres_bp(10000), nthreads(1), idx_cur_reader(-1), icol_pivar_idx(8), dbl_buf(NULL), dosage_present(false), single_chunk_mode(false) {}
+    MultiPgenIdxReader() : jump_thres_bp(10000), nthreads(1), idx_cur_reader(-1), icol_pivar_idx(8), single_chunk_mode(false) {}
     ~MultiPgenIdxReader() {
         for (int32_t i=0; i < p_readers.size(); ++i) {
             delete p_readers[i];
         }
-        if ( dbl_buf ) free(dbl_buf);
     }
 
     bool prep_pgen_list(const char* listf, const char* pgen_suffix = ".pgen", const char* pivar_suffix = ".pvar.idx.gz", const char* psam_suffix = ".psam");
@@ -346,9 +343,9 @@ public:
     }
 
     const std::vector<int32_t>& get_int_buf() const { return int_buf; }
-    const double* get_dbl_buf() const { return dbl_buf; }
+    const double* get_dbl_buf() const { return is_dosage_present() ? p_readers[idx_cur_reader]->get_dbl_buf() : nullptr; }
 
-    bool is_dosage_present() const { return dosage_present; }
+    bool is_dosage_present() const { return idx_cur_reader >= 0 && p_readers[idx_cur_reader]->is_dosage_present(); }
 
     // sparse representation of the most recently read variant (see get_genos_sparse),
     // delegated to the currently active per-chunk reader

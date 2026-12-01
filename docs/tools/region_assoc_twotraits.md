@@ -1,19 +1,19 @@
 # Single-locus FinemappingMR with `region-assoc-twotraits`
 
-Use `--fmmr` to estimate the effect of a quantitative exposure (`--trait1`) on a quantitative outcome (`--trait2`) measured in the same participants. Supply the genotypes, phenotype matrix, covariates and cis interval you would use for two-trait association. The native C++ implementation computes the inputs for the sample-overlap model directly from those individuals.
+Use `--fmmr` to fit both MR directions at a single locus for two quantitative traits measured in the same participants. The first fit uses `--trait1` as the exposure and `--trait2` as the outcome. The second fit swaps those roles and estimates a new slope. Select `--fmmr-direction forward` or `reverse` to run just one. Supply the genotypes, phenotype matrix, covariates and cis interval you would use for two-trait association. The native C++ implementation computes the inputs for the sample-overlap model directly from those individuals.
 
 ```bash
 bin/qpgentools region-assoc-twotraits \
   --pgen-list genotypes.list --pheno phenotypes.tsv --cov covariates.tsv \
   --trait1 protein --trait2 outcome --region chr1:1000000-1200000 \
-  --fmmr --out protein_outcome
+  --fmmr --output-lbf --out protein_outcome
 ```
 
 The chromosome and column names must match your files. Use `--pgen`, `--psam` and `--pivar` for a single genotype file set. The default phenotype and covariate formats are REGENIE. The command accepts its usual sample matching, covariate, allele count/frequency, RINT and LOCO options. Add `--susie --coloc` to run independent SuSiE and coloc on the same samples alongside FMMR.
 
 ## Model and inputs
 
-A SNP's standardized effect on the exposure is `b`. Its outcome effect is `gamma * b + a`, where `a` is its direct (horizontally pleiotropic) outcome effect. The exposure and direct effects each have a sum-of-single-effects prior. The fit uses every usable variant, including when neither trait has a univariate credible set. A single exposure signal can give little information to distinguish mediation from a direct effect of the same variant.
+A SNP's standardized effect on the exposure is `b`. Its outcome effect is `gamma * b + a`, where `a` is its direct (horizontally pleiotropic) outcome effect. The exposure and direct effects each have a sum-of-single-effects prior. Each direction uses the same variants, samples, LD matrix and overlap correlation, including when neither trait has a univariate credible set. The two slopes describe separate models. Interpreting direction requires considering how well this locus instruments each exposure. A single exposure signal can give little information to distinguish mediation from a direct effect of the same variant.
 
 * The command takes the intersection of participants with both phenotypes. It uses the same allele coding, covariate-adjusted genotype matrix and sample order throughout. Constant or unusable genotype columns are excluded.
 * For each analyzed trait `t`, the signed score for variant `j` is `sqrt(n) * cor(G_j, t)`. This is the standardized individual-data cross-product from manuscript §8.2.3. The overlap likelihood uses these scores and one in-sample LD matrix. The marginal association file reports its separately selected Wald or score test. To reproduce the FMMR fit in R, take the scores from the FMMR SNP file.
@@ -25,25 +25,81 @@ The model, overlap derivation and one-step variance correction are in sections 5
 
 ## Reading a result
 
-| Output suffix | Contents |
-|---|---|
-| `.fmmr.tsv.gz` | One row for the locus. Check `n`, `nsnps`, `rho`, `converged` and the active component counts before interpreting `gamma`. The slope is in adjusted outcome SDs per adjusted exposure SD. |
-| `.fmmr.snp.tsv.gz` | One row per usable variant in genotype order. `z_x` and `z_y` are the fitted input scores. `pip_b` and `pip_a` are the probabilities of inclusion in the exposure and direct-outcome models. `mean_b` and `mean_a` are their posterior mean standardized effects. |
-| `.fmmr.cs.tsv.gz` | One row per member of a credible set. `component` identifies `b` or `a`, `effect` indexes the single effect within that component, and `alpha` is that effect's variant probability. Coverage and minimum absolute LD are reported for each set. |
+All FMMR tables identify the fit with `exposure`, `outcome` and `region`. In each row, `x` means its exposure and `y` means its outcome. The three original files retain their original columns in order, followed by additional columns. Scripts expecting one direction can select rows by exposure and outcome or use `--fmmr-direction forward`.
 
-The `gamma_var` column is the mean-field variance. For uncertainty, use the **one-step corrected** `gamma_total_var`. The conservative version, `gamma_total_var_conservative`, uses the same posterior draws and inflates the expected conditional variance by `1/(1-rho^2)`. The R implementation recommends the conservative correction for `rho >= 0.5`. For an approximate normal 95% interval take `gamma ± 1.96 * sqrt(chosen total variance)`. With `converged=0`, inspect a longer run. With `n_active_b=0`, the slope is prior-dominated. Colocalization hypothesis probabilities come from the separate `--coloc` analysis.
+| Output suffix | What one row represents |
+|---|---|
+| `.fmmr.tsv.gz` | A directional fit. Read `mr_slope`, `corrected_se`, `ci95_low`, `ci95_high` and `fit_status` first. |
+| `.fmmr.components.tsv.gz` | One fitted single-effect component, including each component whose credible set went unreported. |
+| `.fmmr.cs.tsv.gz` | One variant in one reported credible set. A variant that belongs to two sets has two rows, each with its own probability and effect size. |
+| `.fmmr.snp.tsv.gz` | One usable variant in one direction, including variants outside all reported sets. |
+| `.fmmr.lbf.tsv.gz` | With `--output-lbf`, one variant in one direction and effect family. The columns `lbf.L1`, `lbf.L2`, … are natural-log Bayes factors for the variant under each fitted component. |
+
+### Locus summary
+
+| Columns | Interpretation |
+|---|---|
+| `n`, `nsnps` | Paired samples and usable variants in the fit. |
+| `rho`, `overlap_score_correlation` | The same overlap parameter used with LD in the likelihood for both directions. |
+| `gamma`, `mr_slope` | The same MR estimate, in adjusted outcome SDs per adjusted exposure SD. |
+| `gamma_var`, `gamma_total_var`, `gamma_total_var_conservative` | Mean-field variance, one-step corrected variance, and conservative one-step corrected variance of the slope. The conservative correction inflates the expected conditional variance by `1/(1-rho^2)`. The reference implementation recommends this correction for `rho >= 0.5`. |
+| `corrected_se`, `ci95_low`, `ci95_high` | Square root of `gamma_total_var` and the approximate normal 95% interval `gamma ± 1.96 * corrected_se`. |
+| `niter`, `converged`, `fit_status`, `elbo_shifted` | Number of completed sweeps, convergence flag, status (`converged` or `max_iter`) and final shifted fitting objective. |
+| `n_fitted_b/a`, `n_active_b/a`, `n_cs_b/a`, `n_cs_variants_b/a` | For each family, number of fitted components, number with prior variance above `1e-9`, number of reported credible sets, and number of **distinct variants** across those sets. The suffix `_b` refers to exposure effects and `_a` to direct outcome effects. |
+
+For example, `n_fitted_b=10`, `n_active_b=10`, `n_cs_b=5`, `n_cs_variants_b=6` means the ten active exposure components yielded five reported sets containing six different variants. Look up the ten exposure rows in the component table for the disposition of each. With `n_active_b=0` the slope is prior-dominated. With `converged=0`, inspect a longer fit. Colocalization hypothesis probabilities come from the separate `--coloc` analysis.
+
+### Components and credible sets
+
+`signal_type` is `exposure_effect` or `direct_outcome_effect`. `signal_id` is the original one-based component number within that family and fit. A direct outcome effect is the SNP effect on the outcome through pathways outside the modeled exposure. The same SNP can have an exposure effect and a direct outcome effect.
+
+| Component status | Meaning |
+|---|---|
+| `reported` | The candidate set reached the requested coverage, passed the purity threshold and was retained. |
+| `low_purity` | The candidate set's minimum absolute genotype correlation fell below `--susie-min-abs-corr`. |
+| `duplicate` | The candidate set had exactly the same members as an earlier reported set in the family. `duplicate_of` identifies that component. Partly overlapping sets can both be retained. |
+| `inactive` | Fitted prior variance at or below `1e-9`. Candidate set and lead-variant fields are `NA`. |
+
+`candidate_set_size`, `coverage` (sum of member assignment probabilities) and `min_abs_ld` describe the candidate even if it was filtered. Purity uses the minimum absolute pairwise correlation, estimated on a sample of 100 variants for larger sets. Singletons have purity one. `prior_variance` and `component_lbf` give the fitted prior variance and natural-log Bayes factor for the whole component. `lead_variant` has the highest assignment probability (`lead_prob`).
+
+In the CS table, `component` (`b` or `a`) and `effect` are the original names for family and component number. `variant_prob_given_signal` (legacy `alpha`) is the probability that this variant carries this component's effect. `conditional_effect` and `conditional_sd` give its signed posterior mean and posterior SD **conditional on this variant carrying the effect**. The units are adjusted trait SDs per SD of adjusted ALT genotype. The component table gives these quantities for the lead variant as `lead_conditional_effect` and `lead_conditional_sd`.
+
+### Variant-level results
+
+Both the SNP and CS tables report allele counts and marginal association statistics on the paired cohort.
+
+| Columns | Interpretation |
+|---|---|
+| `REF`, `ALT`, `ALT_AC`, `AN` | Reference and effect allele, sum of observed ALT allele counts or dosages, and number of observed allele copies before mean imputation. The loader counts two copies per nonmissing genotype or dosage under diploid coding. |
+| `ALT_AF`, `MAF` | `ALT_AC / AN` and `min(ALT_AF, 1 - ALT_AF)`. The signed effects always follow ALT, including when ALT is the major allele. |
+| `n_genotyped`, `n_fit` | Participants with an observed genotype or dosage at this variant (`AN / 2`), and participants in the fit after imputing missing genotypes. |
+| `marginal_beta_x/y`, `marginal_se_x/y`, `marginal_log10p_x/y` | Single-variant beta per ALT copy on the analyzed trait scale, its SE, and −log₁₀(p) from the command's selected marginal association test, for the exposure and outcome respectively. |
+
+Use the SNP table to read posterior effects across components.
+
+| Columns | Interpretation |
+|---|---|
+| `z_x`, `z_y` | Signed scores used by FMMR for the exposure and outcome. |
+| `exposure_effect` (`mean_b`), `direct_outcome_effect` (`mean_a`) | Signed posterior mean SNP effects, averaged over assignment uncertainty and summed across fitted components in each family. Units are adjusted trait SDs per SD of adjusted ALT genotype. |
+| `mediated_outcome_effect`, `total_outcome_effect` | `gamma * exposure_effect`, and that mediated estimate plus `direct_outcome_effect`. Both are in adjusted outcome SDs per SD of adjusted ALT genotype. |
+| `exposure_effect_pip` (`pip_b`), `direct_outcome_effect_pip` (`pip_a`) | Posterior probability that this variant is included in at least one active component of that family. |
+| `exposure_cs_ids`, `direct_outcome_cs_ids` | Comma-separated original component IDs of every reported set containing this variant in the indicated family. `NA` means no membership. |
+
+In the optional LBF file, `pip` refers to the row's family. Each `lbf.Lk` uses the original component ID, including components with filtered credible sets. A zero prior variance gives a log BF of zero. When the two families fit different numbers of components, columns beyond a family's fitted count contain `NA`.
 
 ## Controls
 
 | Option | Default | Purpose |
 |---|---:|---|
+| `--fmmr-direction` | `both` | Fit both directions, or use `forward` (trait 1 → trait 2) or `reverse` (trait 2 → trait 1). |
+| `--output-lbf` | off | Write a wide per-variant LBF file for each requested method (FMMR, SuSiE, or both). |
 | `--fmmr-Lx`, `--fmmr-Ly` | 10 each | Maximum number of exposure and direct-outcome components, each capped at the number of usable variants. |
 | `--fmmr-max-iter`, `--fmmr-tol` | 1000, 0.0001 | Maximum full sweeps and absolute ELBO change for convergence. `niter` counts completed sweeps. |
 | `--fmmr-samples`, `--fmmr-seed` | 1000, 1 | Number of posterior draws and RNG seed for both corrected variances. The fitted slope and PIPs are deterministic. |
 | `--susie-coverage`, `--susie-min-abs-corr` | 0.95, 0.5 | Reporting thresholds for credible sets. They apply to FMMR even when it runs alone. |
 
-If the locus has zero usable variants the three FMMR files contain headers only. The FMMR SNP file retains all usable variants even when neither component produces a credible set.
+If the locus has zero usable variants the requested FMMR files contain headers only. The FMMR SNP file retains all usable variants even when neither component produces a credible set.
 
 ## Reproducing the numerical check
 
-From the repository root, run `Rscript --vanilla tests/fmmr_overlap.R bin/qpgentools /path/to/finemappingMR` with a checkout of the reference R package. This uses R, the reference package's `matrixStats` dependency, and the `bgzip` and `tabix` commands to generate and analyze a synthetic paired cohort. It checks the prepared scores and overlap correlation, the fitted slope, variance, ELBO and variant probabilities, and both Monte Carlo variance corrections.
+From the repository root, run `Rscript --vanilla tests/fmmr_overlap.R bin/qpgentools /path/to/finemappingMR` with a checkout of the reference R package. This uses R, the reference package's `matrixStats` dependency, and the `bgzip` and `tabix` commands to generate and analyze a synthetic paired cohort. It checks the fitted scores, slope, ELBO and uncertainty against R, the reverse fit against a swapped-trait run, the component and membership reports, the LBFs and the observed allele/sample counts.

@@ -8,6 +8,7 @@ struct Options {
     int Lx = 10, Ly = 10;
     int max_iter = 1000, samples = 1000, seed = 1;
     double tol = 1e-4;
+    bool output_lbf = false; // retain each family's L x p SNP log Bayes factors
 };
 
 // Single-locus, fully overlapping quantitative traits. The two SuSiE
@@ -18,6 +19,9 @@ struct Result {
     double elbo;
     int iterations;
     bool converged;
+    // Conditional on SNP identity, each component has the same variance at
+    // every SNP because the in-sample LD has unit diagonal.
+    Eigen::VectorXd exposure_conditional_variance, direct_conditional_variance;
 };
 
 Result fit(const Eigen::VectorXd& zx, const Eigen::VectorXd& zy,

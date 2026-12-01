@@ -57,7 +57,7 @@ struct Effects {
     VectorXd mean, ld_mean, neg_kl, cond_var;
     MatrixXd projected; // R times each component's posterior mean
 
-    Effects(int L, int p)
+    Effects(int L, int p, bool output_lbf)
         : mean(VectorXd::Zero(p)), ld_mean(VectorXd::Zero(p)),
           neg_kl(VectorXd::Zero(L)), cond_var(VectorXd::Zero(L)),
           projected(MatrixXd::Zero(p, L)) {
@@ -65,6 +65,7 @@ struct Effects {
         posterior.mu = MatrixXd::Zero(L, p);
         posterior.mu2 = MatrixXd::Zero(L, p);
         posterior.lbf = VectorXd::Zero(L);
+        if (output_lbf) posterior.lbf_variable.resize(L, p);
         posterior.V = VectorXd::Constant(L, 0.2);
     }
 
@@ -84,6 +85,7 @@ struct Effects {
                 s.alpha.row(l).setZero();
                 s.mu.row(l).setZero();
                 s.mu2.row(l).setZero();
+                if (s.lbf_variable.size()) s.lbf_variable.row(l).setZero();
                 projected.col(l).setZero();
                 s.lbf(l) = cond_var(l) = neg_kl(l) = 0;
                 continue;
@@ -98,6 +100,12 @@ struct Effects {
             s.mu.row(l) = mu.transpose();
             s.mu2.row(l) = mu2.transpose();
             s.lbf(l) = log_bf(v, precision, score_sq);
+            if (s.lbf_variable.size()) {
+                // Log likelihood ratio for the SER alternative at each SNP
+                // against zero effect, before averaging over variant identity.
+                s.lbf_variable.row(l) =
+                    (0.5 * var * score_sq - 0.5 * std::log1p(v * precision)).transpose();
+            }
             VectorXd component = (weights * mu).matrix();
             projected.col(l).noalias() = ld * component;
             mean += component;
@@ -169,7 +177,8 @@ Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
     const double q = n / complement;
     const VectorXd bx = (std::sqrt(n) / complement) * (zx - rho * zy);
     const VectorXd ay = (std::sqrt(n) / complement) * (zy - rho * zx);
-    Effects b(std::min(p, opt.Lx), p), a(std::min(p, opt.Ly), p);
+    Effects b(std::min(p, opt.Lx), p, opt.output_lbf);
+    Effects a(std::min(p, opt.Ly), p, opt.output_lbf);
     Result out{};
     double g = 0, var = 0;
     double previous = -std::numeric_limits<double>::infinity();
@@ -226,6 +235,8 @@ Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
     a.posterior.pip = susie::reported_pip(a.posterior.alpha, a.posterior.V);
     out.exposure = std::move(b.posterior);
     out.direct = std::move(a.posterior);
+    out.exposure_conditional_variance = std::move(b.cond_var);
+    out.direct_conditional_variance = std::move(a.cond_var);
     return out;
 }
 } // namespace fmmr

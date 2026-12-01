@@ -24,10 +24,13 @@ table_out <- function(x, path)
 table_out(data.frame(FID = 0, IID = iid, X = x, Y = y), "pheno")
 table_out(data.frame(FID = 0, IID = iid, C = C), "cov")
 writeLines(c("#FID\tIID", paste(0, iid, sep = "\t")), "sim.psam")
-# The last two variants are a perfect LD proxy and an additional independent variant.
-all_G <- cbind(G, G[, 1], rbinom(n, 2, .4))
+# Extra variants exercise exact LD, projection and missing genotypes with a major ALT allele.
+incomplete <- 2 - G[, 1]
+incomplete[seq(2, n, by = 3)] <- NA
+all_G <- cbind(G, G[, 1], rbinom(n, 2, .4), incomplete)
 pack <- function(g) {
     codes <- c(3, 2, 0)[g + 1]
+    codes[is.na(g)] <- 1
     as.raw(drop(c(1, 4, 16, 64) %*% matrix(codes, 4)))
 }
 writeBin(c(as.raw(c(108, 27, 1)), as.raw(apply(all_G, 2, pack))), "sim.bed")
@@ -37,17 +40,22 @@ writeLines(c("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tINDEX",
 stopifnot(system2("bgzip", c("-c", "idx"), stdout = "idx.gz") == 0,
           system2("tabix", c("-s", "1", "-b", "2", "-e", "2", "idx.gz")) == 0)
 run <- function(prefix, extra = character(), last = p, first = 1, ok = TRUE, covfile = "cov",
-                pheno = "pheno", trait1 = "X", trait2 = "Y") {
-    status <- system2(exe, c("region-assoc-twotraits", "--pgen", "sim.bed", "--psam", "sim.psam",
-                     "--pivar", "idx.gz", "--pheno", pheno, "--cov", covfile,
+                pheno = "pheno", trait1 = "X", trait2 = "Y", pgen = "sim.bed", pivar = "idx.gz") {
+    status <- system2(exe, c("region-assoc-twotraits", "--pgen", pgen, "--psam", "sim.psam",
+                     "--pivar", pivar, "--pheno", pheno, "--cov", covfile,
                      "--region", sprintf("1:%d-%d", first, last), "--trait1", trait1, "--trait2", trait2,
                      "--fmmr", "--out", prefix, extra), stdout = paste0(prefix,".log"), stderr = paste0(prefix,".log"))
     if ((status == 0) != ok) stop(paste(readLines(paste0(prefix, ".log")), collapse = "\n"))
 }
-read_out <- function(prefix, which = "")
-    read.delim(paste0(prefix, ".fmmr", which, ".tsv.gz"), check.names = FALSE)
+read_out <- function(prefix, which = "", exposure = "X") {
+    rows <- read.delim(paste0(prefix, ".fmmr", which, ".tsv.gz"), check.names = FALSE)
+    names(rows)[1] <- sub("^#", "", names(rows)[1])
+    if (!is.null(exposure)) rows <- rows[rows$exposure == exposure, , drop = FALSE]
+    rownames(rows) <- NULL
+    rows
+}
 
-run("base", c("--fmmr-samples", "15000"))
+run("base", c("--fmmr-samples", "15000", "--output-lbf"))
 res <- read_out("base")
 snps <- read_out("base", ".snp")
 cs <- read_out("base", ".cs")
@@ -59,10 +67,119 @@ N <- sum(keep)
 Z <- sqrt(N) * cor(g, xy)
 rho <- cor(xy)[1, 2]
 R <- cor(g)
-stopifnot(res$n == N, res$nsnps == p, res$converged == 1, abs(res$rho-rho) < 1e-10,
+stopifnot(identical(read_out("base", exposure = NULL)$exposure, c("X", "Y")),
+          identical(read_out("base", exposure = NULL)$outcome, c("Y", "X")),
+          res$n == N, res$nsnps == p, res$converged == 1, abs(res$rho-rho) < 1e-10,
           max(abs(Z-cbind(snps$z_x,snps$z_y))) < 1e-8,
           cs$variant[which.max(cs$alpha)] %in% snps[[1]],
           all(c("a","b") %in% cs[[1]]), res$gamma_total_var_conservative >= res$gamma_total_var)
+
+# Reversing the command-line traits and fitting only forward must reproduce the
+# second fit, including seed-dependent uncertainties and all memberships.
+run("swapped", c("--fmmr-direction", "forward", "--fmmr-samples", "15000", "--output-lbf"),
+    trait1 = "Y", trait2 = "X")
+tables <- c("", ".components", ".snp", ".cs", ".lbf")
+for (tab in tables) {
+    actual <- read_out("swapped", tab, exposure = NULL)
+    reverse <- read_out("base", tab, exposure = "Y")
+    stopifnot(nrow(actual) == nrow(reverse),
+              isTRUE(all.equal(actual, reverse, tolerance = 1e-6)))
+}
+run("reverse", c("--fmmr-direction", "reverse"))
+stopifnot(identical(read_out("reverse", exposure = NULL)$exposure, "Y"),
+          !file.exists("reverse.fmmr.lbf.tsv.gz"),
+          abs(read_out("reverse", exposure = "Y")$gamma - read_out("base", exposure = "Y")$gamma) < 1e-9)
+
+close_enough <- function(x, y, tol = 1e-8)
+    isTRUE(all.equal(as.numeric(x), as.numeric(y), tolerance = tol))
+
+check_fit <- function(prefix, exposure) {
+    locus <- read_out(prefix, exposure = exposure)
+    variants <- read_out(prefix, ".snp", exposure)
+    members <- read_out(prefix, ".cs", exposure)
+    effects <- read_out(prefix, ".components", exposure)
+    factors <- read_out(prefix, ".lbf", exposure)
+    stopifnot(locus$mr_slope == locus$gamma, locus$overlap_score_correlation == locus$rho,
+              close_enough(locus$corrected_se, sqrt(locus$gamma_total_var)),
+              close_enough(locus$ci95_low, locus$gamma - 1.96 * locus$corrected_se),
+              close_enough(locus$ci95_high, locus$gamma + 1.96 * locus$corrected_se),
+              locus$fit_status == if (locus$converged) "converged" else "max_iter",
+              close_enough(variants$exposure_effect, variants$mean_b),
+              close_enough(variants$direct_outcome_effect, variants$mean_a),
+              close_enough(variants$mediated_outcome_effect, locus$gamma * variants$mean_b),
+              close_enough(variants$total_outcome_effect, variants$mean_a + locus$gamma * variants$mean_b),
+              close_enough(variants$exposure_effect_pip, variants$pip_b),
+              close_enough(variants$direct_outcome_effect_pip, variants$pip_a),
+              all(members$effect == members$signal_id), all(members$alpha == members$variant_prob_given_signal))
+    for (family in c("b", "a")) {
+        type <- if (family == "b") "exposure_effect" else "direct_outcome_effect"
+        labels <- if (family == "b") variants$exposure_cs_ids else variants$direct_outcome_cs_ids
+        fits <- effects[effects$signal_type == type, ]
+        cs_rows <- members[members$component == family, ]
+        lbf <- factors[factors$signal_type == type, ]
+        stopifnot(all(cs_rows$signal_type == type), identical(lbf$variant, variants$variant),
+                  identical(fits$signal_id, seq_len(locus[[paste0("n_fitted_", family)]])),
+                  sum(fits$status != "inactive") == locus[[paste0("n_active_", family)]],
+                  sum(fits$status == "reported") == locus[[paste0("n_cs_", family)]],
+                  length(unique(cs_rows$variant)) == locus[[paste0("n_cs_variants_", family)]])
+        for (i in seq_len(nrow(variants))) {
+            ids <- cs_rows$signal_id[cs_rows$variant == variants$variant[i]]
+            if (length(ids)) stopifnot(as.character(labels[i]) == paste(sort(ids), collapse = ","))
+            else stopifnot(is.na(labels[i]))
+        }
+        for (i in seq_len(nrow(fits))) {
+            component <- fits[i, ]
+            cs <- cs_rows[cs_rows$signal_id == component$signal_id, ]
+            logbf <- lbf[[paste0("lbf.L", component$signal_id)]]
+            if (component$status == "inactive") {
+                stopifnot(component$prior_variance <= 1e-9, is.na(component$lead_variant), nrow(cs) == 0)
+                if (component$prior_variance == 0) stopifnot(all(logbf == 0))
+                next
+            }
+            # Under uniform variant priors, averaging SNP Bayes factors recovers
+            # the component BF; normalizing them recovers assignment probabilities.
+            peak <- max(logbf)
+            weights <- exp(logbf - peak)
+            prob <- weights / sum(weights)
+            j <- match(component$lead_variant, lbf$variant)
+            stopifnot(close_enough(component$component_lbf, peak + log(mean(weights))),
+                      close_enough(component$lead_prob, max(prob)),
+                      close_enough(component$lead_prob, prob[j]))
+            if (component$status == "reported") {
+                j <- match(cs$variant, lbf$variant)
+                stopifnot(nrow(cs) == component$candidate_set_size,
+                          close_enough(component$coverage, sum(cs$alpha)),
+                          close_enough(prob[j], cs$alpha),
+                          close_enough(cs$conditional_effect[1], component$lead_conditional_effect),
+                          close_enough(cs$conditional_sd[1], component$lead_conditional_sd),
+                          all(cs$conditional_sd > 0))
+                # Normal prior/posterior density ratio at zero is the SNP BF.
+                expected <- log(cs$conditional_sd / sqrt(component$prior_variance)) +
+                            .5 * (cs$conditional_effect / cs$conditional_sd)^2
+                stopifnot(close_enough(logbf[j], expected))
+            } else stopifnot(nrow(cs) == 0)
+        }
+    }
+}
+for (exposure in c("X", "Y")) check_fit("base", exposure)
+
+# Weakening X makes broad overlapping sets and identical candidate sets. Only
+# reporting changes when the LD purity threshold is raised on the same fit.
+table_out(data.frame(FID = 0, IID = iid, X = x-.7*as.numeric(b), Y = y), "weak")
+weak_args <- c("--fmmr-direction", "forward", "--susie-coverage", ".9999", "--output-lbf")
+run("permissive", c(weak_args, "--susie-min-abs-corr", "0"), pheno = "weak")
+run("strict", c(weak_args, "--susie-min-abs-corr", ".5"), pheno = "weak")
+check_fit("permissive", "X")
+check_fit("strict", "X")
+permissive <- read_out("permissive", ".components")
+strict <- read_out("strict", ".components")
+dup <- permissive[permissive$status == "duplicate", ]
+reported <- permissive[permissive$status == "reported", ]
+stopifnot(nrow(dup) > 0,
+          all(paste(dup$signal_type, dup$duplicate_of) %in% paste(reported$signal_type, reported$signal_id)),
+          any(grepl(",", read_out("permissive", ".snp")$direct_outcome_cs_ids)),
+          any(strict$status == "low_purity"), all(strict$min_abs_ld[strict$status == "low_purity"] < .5),
+          identical(read_out("permissive", ".lbf"), read_out("strict", ".lbf")))
 
 # Reference comparisons for convergence at a specific sweep and for the final fit.
 run("sweep", c("--fmmr-max-iter", "3"))
@@ -89,6 +206,14 @@ if (!is.null(reference)) {
                   abs(var/ref$res$gamma_total_var - 1) < .05,
                   max(abs(snps$pip_b-pip(ref$alpha_b,ref$V_x))) < 1e-4,
                   max(abs(snps$pip_a-pip(ref$alpha_a,ref$V_y))) < 1e-4)
+        for (family in c("a", "b")) {
+            rows <- cs[cs$component == family, ]
+            idx <- cbind(rows$effect, match(rows$variant, snps$variant))
+            m <- ref[[paste0("mu_", family)]][[1]][idx]
+            m2 <- ref[[paste0("mu2_", family)]][[1]][idx]
+            stopifnot(max(abs(rows$conditional_effect - m)) < 1e-4,
+                      max(abs(rows$conditional_sd - sqrt(m2 - m^2))) < 1e-4)
+        }
         cat(sprintf("R comparison: rho %.5f, gamma %.8f / %.8f, variance %.8f / %.8f\n",
                     rho, res$gamma, ref$res$gamma, var, ref$res$gamma_total_var))
     }
@@ -102,7 +227,7 @@ rs <- read_out("singular")
 stopifnot(nrow(ss) == p+1, abs(ss$pip_b[1]-ss$pip_b[p]) < 1e-9, rs$rho == 0,
           rs$gamma_total_var == rs$gamma_total_var_conservative)
 sing_sets <- read_out("singular", ".cs")
-sg <- qr.resid(qr(cbind(1, C[keep], G[keep,2])), all_G[keep,,drop=FALSE])
+sg <- qr.resid(qr(cbind(1, C[keep], G[keep,2])), all_G[keep,seq_len(p+2),drop=FALSE])
 for (rows in split(sing_sets, interaction(sing_sets[[1]], sing_sets$effect, drop=TRUE))) {
     j <- as.integer(sub("1:([0-9]+):A:C", "\\1", rows$variant))
     stopifnot(abs(min(abs(cor(sg[,j,drop=FALSE]))) - rows$purity[1]) < 1e-8)
@@ -129,11 +254,67 @@ run("uninformative", pheno="null")
 rn <- read_out("uninformative")
 stopifnot(rn$n_active_b == 0, rn$gamma == 0, rn$gamma_var == 1e6,
           rn$gamma_total_var == 1e6, nrow(read_out("uninformative", ".cs")) == 0)
-run("empty", first=100, last=101)
-stopifnot(nrow(read_out("empty")) == 0, nrow(read_out("empty", ".snp")) == 0)
+run("empty", "--output-lbf", first=100, last=101)
+for (tab in tables) stopifnot(nrow(read_out("empty", tab, NULL)) == 0)
 run("singleton", c("--fmmr-max-iter", "1"), last=1)
 stopifnot(nrow(read_out("singleton", ".snp")) == 1, read_out("singleton")$converged == 0)
+
+# Both the variant and CS tables carry the true allele denominator and sample
+# counts on the analyzed individuals, before missing genotypes are imputed.
+run("counts", first=p+3, last=p+3)
+typed <- incomplete[keep]
+N_geno <- sum(!is.na(typed))
+ac <- sum(typed, na.rm = TRUE)
+af <- ac / (2*N_geno)
+typed[is.na(typed)] <- mean(typed, na.rm = TRUE)
+stats <- function(trait) {
+    cf <- summary(lm(trait[keep] ~ C[keep] + typed))$coefficients["typed", ]
+    c(beta = unname(cf[1]), se = unname(cf[2]), log10p = -log10(unname(cf[4])))
+}
+truth <- list(X = stats(x), Y = stats(y))
+for (tab in c(".snp", ".cs")) {
+    data <- read_out("counts", tab, NULL)
+    stopifnot(nrow(data) > 0, all(data$REF == "A"), all(data$ALT == "C"),
+              all(data$n_genotyped == N_geno), all(data$n_fit == N), all(data$ALT_AC == ac),
+              all(data$AN == 2*N_geno), af > .5,
+              all(abs(data$ALT_AF - af) < 1e-9), all(abs(data$MAF - (1-af)) < 1e-9))
+    for (i in seq_len(nrow(data))) {
+        for (stat in c("beta", "se", "log10p")) {
+            stopifnot(close_enough(data[[paste0("marginal_", stat, "_x")]][i], truth[[data$exposure[i]]][stat]),
+                      close_enough(data[[paste0("marginal_", stat, "_y")]][i], truth[[data$outcome[i]]][stat]))
+        }
+    }
+}
+# Fixed-width PGEN mode 3 has packed hardcalls followed by uint16 dosages;
+# when a dosage is absent the reader can still use the sample's hardcall.
+ds <- .125 + .875 * G[,1]
+ds[seq(1, n, 5)] <- NA
+dosage16 <- ifelse(is.na(ds), 65535, ds * 16384)
+hardcall <- rep(3L, n)
+hardcall[31] <- 1L
+ds[31] <- 1
+packed <- as.raw(drop(c(1, 4, 16, 64) %*% matrix(hardcall, 4)))
+writeBin(c(as.raw(c(108, 27, 3)), writeBin(as.integer(c(1, n)), raw(), size=4L, endian="little"),
+           as.raw(0), packed, as.raw(rbind(dosage16 %% 256, dosage16 %/% 256))), "dose.pgen")
+writeLines(readLines("idx", n=2), "dose.idx")
+stopifnot(system2("bgzip", c("-c", "dose.idx"), stdout="dose.idx.gz") == 0,
+          system2("tabix", c("-s", "1", "-b", "2", "-e", "2", "dose.idx.gz")) == 0)
+run("dosage", last=1, pgen="dose.pgen", pivar="dose.idx.gz")
+ds <- ds[keep]
+typed_n <- sum(!is.na(ds))
+d <- read_out("dosage", ".snp")
+stopifnot(d$n_fit == N, d$n_genotyped == typed_n, d$AN == 2 * typed_n,
+          close_enough(d$ALT_AC, sum(ds, na.rm=TRUE)), close_enough(d$ALT_AF, mean(ds, na.rm=TRUE)/2))
+ds[is.na(ds)] <- mean(ds, na.rm=TRUE)
+dosage_z <- sqrt(N) * cor(qr.resid(qr(cbind(1,C[keep])), ds), xy)
+stopifnot(close_enough(c(d$z_x, d$z_y), dosage_z))
+
+run("unequal", c("--output-lbf", "--fmmr-Lx", "2", "--fmmr-Ly", "5"))
+unequal <- read_out("unequal", ".lbf")
+stopifnot(all(is.na(unequal[unequal$signal_type == "exposure_effect", paste0("lbf.L", 3:5)])),
+          all(is.finite(as.matrix(unequal[unequal$signal_type == "direct_outcome_effect", paste0("lbf.L",1:5)]))))
 run("bad", c("--fmmr-rho", "1"), ok=FALSE)
+run("bad_direction", c("--fmmr-direction", "invalid"), ok=FALSE)
 table_out(data.frame(FID=0, IID=iid, X=x, Y=x), "duplicate")
 run("collinear", pheno="duplicate", ok=FALSE)
 cat("FinemappingMR checks passed\n")

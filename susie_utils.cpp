@@ -1057,10 +1057,12 @@ static double set_purity(const std::vector<int32_t>& vars, SusieDesign& d,
 }
 
 static std::vector<CredibleSet> get_cs(const SusieFit& fit, SusieDesign& d, double coverage,
-                                       double min_abs_corr, const std::vector<int32_t>* design_indices) {
+                                       double min_abs_corr, const std::vector<int32_t>* design_indices,
+                                       std::vector<CsDiagnostic>* diagnostics = nullptr) {
     std::vector<CredibleSet> out;
     const int L = (int)fit.alpha.rows();
     const int p = (int)fit.alpha.cols();
+    if (diagnostics) diagnostics->assign(L, CsDiagnostic{});
     if (L == 0 || p == 0) return out;
 
     std::vector<std::vector<int32_t> > kept_sets; // for de-duplication
@@ -1074,7 +1076,6 @@ static std::vector<CredibleSet> get_cs(const SusieFit& fit, SusieDesign& d, doub
         // order variables by descending alpha within this effect
         std::vector<int32_t> order(p);
         std::iota(order.begin(), order.end(), 0);
-        const double* arow = fit.alpha.row(l).data();
         std::sort(order.begin(), order.end(),
                   [&](int32_t a, int32_t b) { return fit.alpha(l, a) > fit.alpha(l, b); });
 
@@ -1087,20 +1088,32 @@ static std::vector<CredibleSet> get_cs(const SusieFit& fit, SusieDesign& d, doub
             cum += fit.alpha(l, j);
             if (cum >= coverage) break;
         }
-        (void)arow;
-
-        // an effect that explains nothing spreads alpha ~ uniformly; its set will be
-        // large with low purity and is filtered out below.
-        double purity = set_purity(vars, d, design_indices);
-        if (purity < min_abs_corr) continue;
+        const double purity = set_purity(vars, d, design_indices);
+        CsDiagnostic* diag = diagnostics ? &(*diagnostics)[l] : nullptr;
+        if (diag) {
+            diag->candidate_size = (int32_t)vars.size();
+            diag->lead_variant = vars.front();
+            diag->coverage = cum;
+            diag->purity = purity;
+        }
+        if (purity < min_abs_corr) {
+            if (diag) diag->status = "low_purity";
+            continue;
+        }
 
         // de-duplicate: skip if an identical set was already reported
         std::vector<int32_t> sorted_vars = vars;
         std::sort(sorted_vars.begin(), sorted_vars.end());
-        bool dup = false;
-        for (const auto& ks : kept_sets) if (ks == sorted_vars) { dup = true; break; }
-        if (dup) continue;
-        kept_sets.push_back(sorted_vars);
+        const auto match = std::find(kept_sets.begin(), kept_sets.end(), sorted_vars);
+        if (match != kept_sets.end()) {
+            if (diag) {
+                diag->status = "duplicate";
+                diag->duplicate_of = out[match - kept_sets.begin()].effect_index;
+            }
+            continue;
+        }
+        kept_sets.push_back(std::move(sorted_vars));
+        if (diag) diag->status = "reported";
 
         CredibleSet cs;
         cs.effect_index = l;
@@ -1126,6 +1139,13 @@ std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
                                       double coverage, double min_abs_corr,
                                       const std::vector<int32_t>& design_indices) {
     return get_cs(fit, d, coverage, min_abs_corr, &design_indices);
+}
+
+std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
+                                      double coverage, double min_abs_corr,
+                                      const std::vector<int32_t>& design_indices,
+                                      std::vector<CsDiagnostic>& diagnostics) {
+    return get_cs(fit, d, coverage, min_abs_corr, &design_indices, &diagnostics);
 }
 
 // ---------------------------------------------------------------------------

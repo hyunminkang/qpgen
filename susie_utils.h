@@ -13,6 +13,7 @@
 #include "Eigen/Dense"
 #include <vector>
 #include <cstdint>
+#include <limits>
 
 namespace susie {
 
@@ -182,6 +183,20 @@ std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
 std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
                                       double coverage, double min_abs_corr,
                                       const std::vector<int32_t>& design_indices);
+
+// One entry per original single-effect row, including those without a reported set.
+struct CsDiagnostic {
+    const char* status = "inactive"; // inactive, low_purity, duplicate, or reported
+    int32_t lead_variant = -1;       // 0-based index into the fit (before mapping to design)
+    int32_t candidate_size = 0;
+    int32_t duplicate_of = -1;       // 0-based index of the retained single effect
+    double coverage = std::numeric_limits<double>::quiet_NaN();
+    double purity = std::numeric_limits<double>::quiet_NaN();
+};
+std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
+                                      double coverage, double min_abs_corr,
+                                      const std::vector<int32_t>& design_indices,
+                                      std::vector<CsDiagnostic>& diagnostics);
 VectorXd reported_pip(const MatrixXd& alpha, const VectorXd& V);
 
 // Bundle of everything a caller typically wants.
