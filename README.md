@@ -14,7 +14,7 @@ Full documentation is available at [https://hyunminkang.github.io/qpgen/](https:
   * `pair-prs` : polygenic risk scores from per-trait summary statistics
   * `rect-assoc` : association tests between a variant list and a set of traits
   * `region-assoc` : association tests for every variant in a region, with optional **SuSiE fine-mapping** (`--susie`), including the SuSiE-inf and SuSiE-ash unmappable-effects models
-  * [`region-assoc-twotraits`](docs/tools/region_assoc_twotraits.md) runs paired-trait association, SuSiE/coloc and single-locus FinemappingMR (`--fmmr`).
+  * [`region-assoc-twotraits`](docs/tools/region_assoc_twotraits.md) runs paired-trait association, joint fine-mapping (`--mvsusie`), independent SuSiE/coloc, and single-locus FinemappingMR (`--fmmr`).
   * `match-prs-pheno` : sample identity matching between PRS and phenotype matrices
 * Sequence data
   * `match-plp-geno` : concordance between sequence pileups and genotypes

@@ -1,4 +1,57 @@
-# Single-locus FinemappingMR with `region-assoc-twotraits`
+# Two-trait association and fine-mapping
+
+`region-assoc-twotraits` tests both quantitative traits on the same participants. Add `--mvsusie` for joint fine-mapping, `--susie --coloc` for independent fine-mapping with pairwise colocalization, or `--fmmr` for a directional MR analysis. You can request these together.
+
+## Joint fine-mapping with mvSuSiE
+
+```bash
+bin/qpgentools region-assoc-twotraits \
+  --pgen-list genotypes.list --pheno phenotypes.tsv --cov covariates.tsv \
+  --trait1 c1226 --trait2 c283 --region 13:27729870-28329870 \
+  --mvsusie --output-lbf --out c1226_c283
+```
+
+mvSuSiE fits both adjusted traits together. One effect can be specific to either trait or shared. The default reproduces the covariance prior used in the authors' two-trait simulations. Each of seven patterns has fixed prior weight 1/7. Two allow an effect on a single trait. The other five allow both traits to be affected with equal prior marginal variance and genetic-effect correlation 0, 0.25, 0.5, 0.75 or 1. Patterns with correlation below 1 allow unequal realized effects and opposite signs. qpgen estimates one overall variance scale per signal by EM, with the reference likelihood check against zero. A zero scale switches the signal off. The default has no separate point-null weight. [Published methods](https://pmc.ncbi.nlm.nih.gov/articles/PMC12900646/) · [Reference prior constructor](https://github.com/stephenslab/mvsusieR/blob/9f28916/R/mash.R#L38-L74) · [Reference scale update](https://github.com/stephenslab/mvsusieR/blob/9f28916/R/single_effect_model.R#L37-L57)
+
+The fit uses centered genotypes and adjusted traits scaled to unit sample SD on the complete cases. By default, qpgen fixes the residual covariance to the adjusted traits' sample correlation matrix, as in the reference individual-data fit with unspecified covariance. A large local effect can contribute to this estimate. To supply a residual correlation estimated separately, use `--mvsusie-residual-corr VALUE` with a value strictly between −1 and 1. This correlation describes noise between the paired measurements. The seven prior matrices describe genetic effect sizes. [Reference residual covariance](https://github.com/stephenslab/mvsusieR/blob/9f28916/R/dense_data.R#L46-L82)
+
+The default `--susie-L 10` is an upper bound on the number of joint effects. `--mvsusie-max-iter` defaults to 1000 and `--susie-tol` to 0.001. `--susie-coverage` (0.95) and `--susie-min-abs-corr` (0.5) control which credible sets are reported. Neither trait needs a credible set from an independent fit.
+
+### Reading the joint-fit outputs
+
+| File suffix | What each row represents |
+|---|---|
+| `.mvsusie.signals.tsv.gz` | One candidate signal, including inactive signals and active signals whose sets failed purity or duplicated another set. Check `converged`, `status`, and then `p_trait1_only`, `p_trait2_only` and `p_shared`. These probabilities describe which traits the selected SNP affects under the supplied prior. The individual `p_pattern.*` columns show how the probability is distributed among the covariance patterns. |
+| `.mvsusie.cs.tsv.gz` | One member of one retained credible set. `prob_given_active` is the posterior probability of that SNP's location given an active signal. The two posterior effect means and SDs are conditional on that location and activity, in adjusted trait units per ALT allele. |
+| `.mvsusie.snp.tsv.gz` | One usable variant. `pip_any`, `pip_trait1`, `pip_trait2` and `pip_both_traits` combine evidence across signals. `mean_beta_trait1/2` average over location and activity. `cs_ids` lists all retained sets containing the SNP. This and the CS table include AF, MAF, allele count, allele number, sample counts and both marginal associations. |
+| `.mvsusie.prior.tsv.gz` | One row per covariance pattern with its fixed weight. Can be used as `--mvsusie-prior` in another run, using the same trait ordering. |
+| `.mvsusie.lbf.tsv.gz` | With `--output-lbf`, one row per usable variant and one log Bayes factor per joint effect. |
+
+For an active signal, inspect `p_shared` alongside `single_trait_lbf_trait1/2` and `lfsr_trait1/2`. The single-trait natural-log Bayes factor uses that trait's partial residuals and its marginal effect-size prior, after fitting the other joint signals. The local false sign rate averages the posterior probability of a zero or wrongly signed effect over candidate SNP locations. A weakly informed signal can have a sharing probability near the canonical prior of 5/7. A high sharing probability alone does not establish that one trait mediates the effect on the other. For set filtering, `lead_variant`, `candidate_set_size`, `coverage`, `min_abs_ld` and `duplicate_of` apply to the candidate set before filtering.
+
+The signal and SNP tables answer different questions. For example, a signal can have `p_shared` near one while two SNPs in perfect LD each have `pip_both_traits` near 0.5. The fit supports an effect on both traits and cannot resolve which SNP carries it. The SNP-level probability also includes the possibility that separate signals affect the two traits at the same SNP.
+
+### Custom genetic-effect prior
+
+Pass `--mvsusie-prior FILE` to replace the entire canonical mixture. For example, this tab-separated file expects smaller effects in trait 2 for shared signals and gives more weight to opposite signs.
+
+```text
+name	weight	var_trait1	cov_12	var_trait2
+trait1_only	0.30	1	0	0
+trait2_only	0.30	0	0	1
+shared_opposite	0.30	1	-0.15	0.04
+shared_same_sign	0.10	1	0.15	0.04
+```
+
+The entries are covariance **shapes** in command-line trait order. The fit multiplies each shape by the signal's estimated variance scale. In the example, trait 2's prior SD for a shared effect is one-fifth of trait 1's, and the two shared genetic-effect correlations are −0.75 and +0.75. Supply positive-semidefinite matrices with nonnegative weights summing to one and positive weight on at least one nonzero shape.
+
+An optional all-zero matrix introduces an explicit point-null class. qpgen includes its weight in the joint SNP and pattern likelihood. For a signal with positive fitted scale, `p_null` is its posterior mass on that class and the four class probabilities sum to one. With the canonical prior `p_null` is zero for every active signal. An EM-pruned signal has `status=inactive` and `NA` pattern probabilities because all its covariance patterns have collapsed to zero.
+
+### Reproducing the joint-fit checks
+
+Run `Rscript --vanilla tests/mvsusie.R bin/qpgentools` from the repository root with `bgzip` and `tabix` on your path. Add `--reference` to compare the canonical and custom signed covariance fits against the authors' R implementation (mvsusieR 0.0.3.0518, commit `9f28916`). The test checks qpgen's optional point-null extension separately against direct integration of the Gaussian likelihood. [Reference implementation](https://github.com/stephenslab/mvsusieR/tree/9f28916)
+
+## FinemappingMR
 
 Use `--fmmr` to fit both MR directions at a single locus for two quantitative traits measured in the same participants. The first fit uses `--trait1` as the exposure and `--trait2` as the outcome. The second fit swaps those roles and estimates a new slope. Select `--fmmr-direction forward` or `reverse` to run just one. Supply the genotypes, phenotype matrix, covariates and cis interval you would use for two-trait association. The native C++ implementation computes the inputs for the sample-overlap model directly from those individuals.
 
@@ -123,7 +176,7 @@ In the optional LBF file, `pip` refers to the row's family. Each `lbf.Lk` uses t
 | Option | Default | Purpose |
 |---|---:|---|
 | `--fmmr-direction` | `both` | Fit both directions, or use `forward` (trait 1 → trait 2) or `reverse` (trait 2 → trait 1). |
-| `--output-lbf` | off | Write a wide per-variant LBF file for each requested method (FMMR, SuSiE, or both). |
+| `--output-lbf` | off | Write a wide per-variant LBF file for each requested fine-mapping method (FMMR, SuSiE, mvSuSiE). |
 | `--fmmr-Lx`, `--fmmr-Ly` | 10 each | Maximum number of exposure and direct-outcome components, each capped at the number of usable variants. |
 | `--fmmr-max-iter`, `--fmmr-tol` | 1000, 0.0001 | Maximum full sweeps and absolute ELBO change for convergence. `niter` counts completed sweeps. |
 | `--fmmr-samples`, `--fmmr-seed` | 1000, 1 | Number of posterior draws and RNG seed for slope uncertainty and the local variance decomposition. The fitted slope and PIPs are deterministic. |

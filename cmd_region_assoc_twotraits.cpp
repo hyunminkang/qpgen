@@ -6,6 +6,7 @@
 //
 //   default   : marginal association of both traits (same output as region-assoc)
 //   --susie   : SuSiE fine-mapping of each trait (standard SuSiE only)
+//   --mvsusie : a single joint fit of the paired traits with a fixed mixture prior
 //   --coloc   : coloc.susie colocalization on top of the two SuSiE fits
 //               (requires --susie)
 //
@@ -28,6 +29,7 @@
 #include "qgenlib/hts_utils.h"
 #include "assoc_utils.h"
 #include "susie_utils.h"
+#include "mvsusie_region.h"
 #include "fmmr_region.h"
 #include "blas_threads.h"
 #include "qpgen_utils.h"
@@ -150,6 +152,12 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     bool susie_no_standardize = false;
     bool output_lbf = false; // also write per-variant log Bayes factors
 
+    bool do_mvsusie = false;
+    mvsusie::FitOptions mv_options;
+    std::string mv_prior_path;
+    std::string mv_corr_arg;
+    double mv_corr = std::numeric_limits<double>::quiet_NaN();
+
     bool do_fmmr = false;
     fmmr::Options fmmr_opt;
     std::string fmmr_direction = "both";
@@ -224,13 +232,19 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
 
     LONG_PARAM_GROUP("SuSiE fine-mapping options", NULL)
     LONG_PARAM("susie", &run_susie, "Run SuSiE fine-mapping for each of the two traits in the region")
-    LONG_INT_PARAM("susie-L", &susie_L, "Maximum number of causal single effects (default: 10)")
+    LONG_INT_PARAM("susie-L", &susie_L, "Maximum number of single effects per independent fit or per joint mvSuSiE fit (default: 10)")
     LONG_INT_PARAM("susie-max-iter", &susie_max_iter, "Maximum number of IBSS iterations (default: 100)")
     LONG_DOUBLE_PARAM("susie-coverage", &susie_coverage, "Target coverage of credible sets (default: 0.95)")
     LONG_DOUBLE_PARAM("susie-min-abs-corr", &susie_min_abs_corr, "Minimum absolute correlation (purity) required to report a credible set (default: 0.5)")
     LONG_DOUBLE_PARAM("susie-tol", &susie_tol, "Convergence tolerance for the SuSiE objective (default: 1e-3)")
-    LONG_PARAM("susie-no-standardize", &susie_no_standardize, "Do not standardize genotype columns to unit variance before SuSiE")
-    LONG_PARAM("output-lbf", &output_lbf, "Also write per-variant log Bayes factors (one column per single effect) for SuSiE or FinemappingMR")
+    LONG_PARAM("susie-no-standardize", &susie_no_standardize, "Use original genotype units in independent SuSiE fits; mvSuSiE uses standardized genotypes")
+    LONG_PARAM("output-lbf", &output_lbf, "Also write per-variant log Bayes factors (one column per single effect) for SuSiE, mvSuSiE or FinemappingMR")
+
+    LONG_PARAM_GROUP("Paired multivariate SuSiE options", NULL)
+    LONG_PARAM("mvsusie", &do_mvsusie, "Jointly fine-map the paired traits using the published two-trait canonical prior and EM signal scales")
+    LONG_STRING_PARAM("mvsusie-prior", &mv_prior_path, "Custom TSV of fixed covariance patterns: name, weight, var_trait1, cov_12, var_trait2 (on standardized traits and genotypes)")
+    LONG_STRING_PARAM("mvsusie-residual-corr", &mv_corr_arg, "Fixed residual correlation between the two standardized traits (default: sample correlation after adjustment)")
+    LONG_INT_PARAM("mvsusie-max-iter", &mv_options.max_iter, "Maximum number of joint IBSS sweeps (default: 1000); uses --susie-L, --susie-tol, --susie-coverage and --susie-min-abs-corr")
 
     LONG_PARAM_GROUP("Colocalization options", NULL)
     LONG_PARAM("coloc", &run_coloc, "Run coloc.susie colocalization of the two traits for every pair of SuSiE credible sets (requires --susie)")
@@ -284,8 +298,26 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     if ( trait1 == trait2 ) {
         error("--trait1 and --trait2 must be different traits (got '%s' for both)", trait1.c_str());
     }
-    if ( run_susie && susie_L < 1 ) {
+    if ( (run_susie || do_mvsusie) && susie_L < 1 ) {
         error("--susie-L must be >= 1 (got %d)", susie_L);
+    }
+    std::vector<mvsusie::Pattern> mv_prior;
+    if (do_mvsusie) {
+        mv_options.L = susie_L;
+        mv_options.tol = susie_tol;
+        if (mv_options.max_iter < 1 || !std::isfinite(susie_tol) || susie_tol <= 0)
+            error("--mvsusie requires positive --mvsusie-max-iter and --susie-tol");
+        if (!(susie_coverage > 0 && susie_coverage <= 1 && susie_min_abs_corr >= 0 && susie_min_abs_corr <= 1))
+            error("--mvsusie requires --susie-coverage in (0,1] and --susie-min-abs-corr in [0,1]");
+        if (!mv_corr_arg.empty()) {
+            char* end = nullptr;
+            mv_corr = std::strtod(mv_corr_arg.c_str(), &end);
+            if (*end != '\0' || !(std::abs(mv_corr) < 1))
+                error("--mvsusie-residual-corr must be a number strictly between -1 and 1");
+        }
+        mv_prior = mvsusie::read_prior(mv_prior_path);
+    } else if (!mv_prior_path.empty() || !mv_corr_arg.empty()) {
+        error("--mvsusie-prior and --mvsusie-residual-corr require --mvsusie");
     }
     if (do_fmmr) {
         if (fmmr_direction != "both" && fmmr_direction != "forward" && fmmr_direction != "reverse")
@@ -303,8 +335,8 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
                 error("--fmmr-rho must be a number strictly between -1 and 1");
         }
     }
-    if ( output_lbf && !run_susie && !do_fmmr ) {
-        warning("--output-lbf requires --susie or --fmmr and will be ignored");
+    if ( output_lbf && !run_susie && !do_fmmr && !do_mvsusie ) {
+        warning("--output-lbf requires --susie, --mvsusie or --fmmr and will be ignored");
     }
     if ( run_coloc && !run_susie ) {
         error("--coloc requires --susie (coloc.susie runs on top of the SuSiE fits)");
@@ -351,6 +383,8 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     htsFile* wsnp = run_coloc ? open_text_output(coloc_snp_path) : nullptr;
     fmmr::RegionOutputs fmmr_outputs{};
     if (do_fmmr) fmmr_outputs.open(outf, output_lbf);
+    mvsusie::RegionOutputs mv_outputs{};
+    if (do_mvsusie) mv_outputs.open(outf, output_lbf);
 
     if ( !loco1f.empty() ) {
         std::map<std::string, std::string> trait2loco;
@@ -422,7 +456,8 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     // See region-assoc: the genotype matrix is moved into a SuSiE design, which
     // centers and (unless --susie-no-standardize) scales its columns in place.
     const int32_t n_samples = (int32_t)Y.rows();
-    susie::SusieDesign design(std::move(input.geno_chunk.geno_mat), !susie_no_standardize);
+    const bool standardize_design = !susie_no_standardize || (do_mvsusie && !run_susie);
+    susie::SusieDesign design(std::move(input.geno_chunk.geno_mat), standardize_design);
     const Eigen::MatrixXd XtY_std = design.crossprod(Y);           // p x 2, design scale
     const Eigen::VectorXd& col_scale = design.col_scale();
     const Eigen::VectorXd x_sq_norms = (col_scale.array().square() * design.xtx()).matrix();
@@ -490,7 +525,7 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     snprintf(region_buf, sizeof(region_buf), "%s_%d_%d", region_cbe.chrom.c_str(), region_cbe.beg1, region_cbe.end0);
     const std::string region_str(region_buf);
 
-    if (do_fmmr) {
+    if (do_fmmr || do_mvsusie) {
         // LOCO subtraction and post-adjustment RINT can reintroduce a covariate
         // component. Use the same projection in the trait norms and rho as in G.
         // X'Y already equals X'M_C Y because the genotype columns are residuals.
@@ -499,10 +534,28 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
             projected_y = Y;
             input.cov_resid->residualize(projected_y);
         }
-        fmmr::run_region(design, projected_y.size() ? projected_y : Y, XtY_std, input.geno_chunk,
-                         rect_results, trait_names, region_str, fmmr_outputs, fmmr_opt, fmmr_direction,
-                         fmmr_rho, susie_coverage, susie_min_abs_corr);
-        fmmr_outputs.close(outf);
+        const Eigen::MatrixXd& paired_y = projected_y.size() ? projected_y : Y;
+        if (do_fmmr) {
+            fmmr::run_region(design, paired_y, XtY_std, input.geno_chunk,
+                             rect_results, trait_names, region_str, fmmr_outputs, fmmr_opt, fmmr_direction,
+                             fmmr_rho, susie_coverage, susie_min_abs_corr);
+            fmmr_outputs.close(outf);
+        }
+        if (do_mvsusie) {
+            auto run_joint = [&](susie::SusieDesign& joint_design, const Eigen::MatrixXd& joint_xty) {
+                mvsusie::run_region(joint_design, paired_y, joint_xty, input.geno_chunk, rect_results,
+                                    trait_names, region_str, mv_outputs, mv_prior, mv_options,
+                                    susie_coverage, susie_min_abs_corr, mv_corr);
+            };
+            if (standardize_design) {
+                run_joint(design, XtY_std);
+            } else {
+                // Independent SuSiE requested original genotype units in this same invocation.
+                susie::SusieDesign joint_design(Eigen::MatrixXd(design.X()), true);
+                run_joint(joint_design, joint_design.crossprod(paired_y));
+            }
+            mv_outputs.close(outf);
+        }
     }
 
     if ( run_susie && n_vars == 0 ) {

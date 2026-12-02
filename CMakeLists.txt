@@ -82,6 +82,8 @@ set(APP_FILES
     cmd_match_prs_pheno.cpp
     cmd_region_assoc.cpp
     cmd_region_assoc_twotraits.cpp
+    mvsusie_region.cpp
+    mvsusie_region.h
     fmmr_region.cpp
     fmmr_region.h
 )
@@ -97,6 +99,8 @@ set(SOURCE_FILES
     assoc_utils.cpp
     susie_utils.h
     susie_utils.cpp
+    mvsusie.cpp
+    mvsusie.h
     susie_export.h
     susie_export.cpp
     fmmr.cpp
