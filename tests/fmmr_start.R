@@ -3,10 +3,10 @@
 # start (b = a = gamma = 0, direct effects updated first) stops at a wrong slope
 # with a small SE. Each fixture is fixed by seed; HEAD (5ca87b6) results are noted.
 # The '*.default' and '*.elbo*' checks fail on HEAD and pass with the default start
-# (--fmmr-start both). B1.ref_proxy_ld waits for the max_abs_ld_direct_exposure_cs column.
+# (--fmmr-start both).
 source(file.path(dirname(normalizePath(sub("^--file=", "",
     grep("^--file=", commandArgs(FALSE), value = TRUE)[1]))), "testlib", "fixture.R"))
-XFAIL <- "B1.ref_proxy_ld"
+XFAIL <- character()
 expect_fail(XFAIL)
 a <- test_args()
 exe <- a$exe
@@ -32,6 +32,14 @@ write_fixture <- function(name, G, x, y, C = NULL, pos = seq_len(ncol(G))) {
     iid <- write_plink1(G, prefix = name, pivar = paste0(name, "_idx"), pos = pos)
     write_table(data.frame(FID = 0, IID = iid, X = x, Y = y), paste0(name, ".pheno"))
     if (!is.null(C)) write_table(data.frame(FID = 0, IID = iid, C), paste0(name, ".cov"))
+}
+has_flag <- function(r, flag) flag %in% strsplit(as.character(r$flags), ",", fixed = TRUE)[[1]]
+# Genotypes of a fixture written by write_plink1 (no missing values), as an n x p matrix.
+read_bed <- function(name) {
+    n <- length(readLines(paste0(name, ".psam"))) - 1
+    bytes <- as.integer(readBin(paste0(name, ".bed"), "raw", file.size(paste0(name, ".bed")))[-(1:3)])
+    codes <- matrix(rbind(bytes %% 4, (bytes %/% 4) %% 4, (bytes %/% 16) %% 4, bytes %/% 64), ncol = length(bytes) / ceiling(n / 4))
+    matrix(c(2, NA, 1, 0)[codes[seq_len(n), ] + 1], n)
 }
 # corrected_se is NA unless fit_status is converged; the raw variance is always written.
 raw_se <- function(r) sqrt(r$gamma_total_var)
@@ -71,7 +79,23 @@ for (fx in list(list("B1", 556, 3000, 16, .3, .3, .005), list("B2", 2, 8000, 16,
     cat(sprintf("%s default start: %s\n", name, describe(def)))
     check(paste0(name, ".default"), good_fit(def) && def$niter <= 50)
     check(paste0(name, ".elbo_gain"), def$elbo_shifted >= ref$elbo_shifted + 1)
-    if (name == "B1") check("B1.ref_proxy_ld", ref$max_abs_ld_direct_exposure_cs >= 0.9)
+    if (name == "B1") {
+        # The cold start puts a direct effect on the proxy of the exposure variant:
+        # the LD column and flag show it, and the slope is far from the Wald ratio.
+        check("B1.ref_proxy_ld", ref$max_abs_ld_direct_exposure_cs >= 0.99 &&
+              has_flag(ref, "direct_near_exposure") && abs(ref$gamma - ref$wald_ratio) > 3 * raw_se(ref))
+        cs <- read_out("B1.reference", ".fmmr.cs.tsv.gz")
+        Gb <- read_bed("B1"); Cb <- read.delim("B1.cov")$C
+        r <- abs(cor(qr.resid(qr(cbind(1, Cb)), Gb)))
+        idx <- function(type) as.integer(sub(".*:(\\d+):.*", "\\1", unique(cs$variant[cs$signal_type == type])))
+        check("B1.ref_proxy_ld_value", abs(max(r[idx("direct_outcome_effect"), idx("exposure_effect")]) -
+                                           ref$max_abs_ld_direct_exposure_cs) < 1e-8 &&
+              ref$n_cs_variants_shared == length(intersect(idx("direct_outcome_effect"), idx("exposure_effect"))))
+        check("B1.default_columns", is.na(def$max_abs_ld_direct_exposure_cs) && def$n_cs_variants_shared == 0 &&
+              abs(def$gamma - def$wald_ratio) < 0.005 && identical(def$flags, "single_instrument") &&
+              abs(def$wald_ratio - def$lead_z_y / def$lead_z_x) < 1e-9 && !has_flag(def, "outcome_stronger") &&
+              abs(def$wald_ratio_se - sqrt(1 - 2 * def$rho * def$wald_ratio + def$wald_ratio^2) / abs(def$lead_z_x)) < 1e-9)
+    }
     # Both starts end at the same optimum here; the ratio start is kept on a tie.
     ratio <- fit(name, "ratio", c("--fmmr-start", "ratio"))
     zero <- fit(name, "zero", c("--fmmr-start", "zero"))
@@ -150,18 +174,55 @@ for (fx in known) {
 
 # Pleiotropy null (true gamma 0): variant 30 affects X and Y, variant 110 X only,
 # variant 70 Y only. Slope 0 with direct effects at 30 and 70, and slope about 0.7
-# with direct effects at 110 and 70, are two modes within 1 ELBO unit. The default
-# keeps the higher one; the run must warn that the two starts disagree.
+# with direct effects at 110 and 70, are two modes within 1 ELBO unit. Both starts
+# converge, more than one SE apart: the slope is not reported (fit_status
+# starts_disagree) unless --fmmr-keep-disagree is given.
 set.seed(7701)
 G <- sim_geno(1500, 150, ar = 0.9, maf = c(0.1, 0.5))
 sc <- function(j) as.numeric(scale(G[, j]))
 e1 <- rnorm(1500); e2 <- 0.3 * e1 + sqrt(1 - 0.09) * rnorm(1500)
 write_fixture("PL", G, 0.45 * sc(30) + 0.3 * sc(110) + e1, 0.3 * sc(30) + 0.25 * sc(70) + e2)
 disagree_warning <- function(prefix) any(grepl("two starts of --fmmr-start both disagree", readLines(paste0(prefix, ".log"))))
+report_cols <- c("mr_slope", "corrected_se", "ci95_low", "ci95_high", "outcome_mediated_var", "outcome_direct_var",
+                 "outcome_local_var", "exposure_local_var", "prob_direct_gt_mediated", "outcome_local_var_ci95_low")
 def <- fit("PL", "default")
 cat(sprintf("PL default start: %s gamma_alt %.4f elbo_alt %.4f\n", describe(def), def$gamma_alt, def$elbo_alt))
-check("PL.starts_disagree", def$fit_status == "converged" && def$converged_alt == 1 &&
+check("PL.starts_disagree", def$fit_status == "starts_disagree" && def$converged == 1 && def$converged_alt == 1 &&
       abs(def$gamma - def$gamma_alt) > raw_se(def) && abs(def$elbo_shifted - def$elbo_alt) < 2 &&
-      min(abs(def$gamma), abs(def$gamma_alt)) < 3.3 * raw_se(def) && disagree_warning("PL.default"))
-check("PL.no_warning_when_agree", !disagree_warning("B1.default") && !disagree_warning("B1.ratio"))
+      min(abs(def$gamma), abs(def$gamma_alt)) < 3.3 * raw_se(def) && disagree_warning("PL.default") &&
+      all(is.na(def[report_cols])) && has_flag(def, "starts_disagree") &&
+      all(is.finite(unlist(def[c("gamma", "gamma_var", "gamma_total_var", "gamma_total_var_conservative")]))))
+# The per-variant effects that use the slope follow the same rule.
+slope_effects <- function(prefix) read_out(prefix, ".fmmr.snp.tsv.gz")[c("exposure_effect", "direct_outcome_effect",
+                                                                         "mediated_outcome_effect", "total_outcome_effect")]
+keep <- fit("PL", "keep", "--fmmr-keep-disagree")
+check("PL.snp_effects", {
+    d <- slope_effects("PL.default"); k <- slope_effects("PL.keep")
+    all(is.na(d$mediated_outcome_effect)) && all(is.na(d$total_outcome_effect)) && all(is.finite(d$exposure_effect)) &&
+        all(abs(k$mediated_outcome_effect - keep$gamma * k$exposure_effect) < 1e-9) &&
+        all(abs(k$total_outcome_effect - k$direct_outcome_effect - k$mediated_outcome_effect) < 1e-9)
+})
+raw_cols <- c("gamma", "gamma_var", "gamma_total_var", "gamma_alt", "elbo_shifted", "elbo_alt", "niter", "start", "flags")
+check("PL.keep_disagree", keep$fit_status == "converged" && identical(keep[raw_cols], def[raw_cols]) &&
+      keep$mr_slope == keep$gamma && all(is.finite(unlist(keep[report_cols]))) && has_flag(keep, "starts_disagree") &&
+      disagree_warning("PL.keep"))
+# An earlier status wins; the flag is still written.
+gated <- fit("PL", "gated", c("--fmmr-min-exposure-z", "1000"))
+check("PL.status_order", gated$fit_status == "weak_exposure" && has_flag(gated, "starts_disagree"))
+# One start alone cannot disagree.
+ratio <- fit("PL", "ratio", c("--fmmr-start", "ratio"))
+check("PL.single_start", ratio$fit_status == "converged" && !has_flag(ratio, "starts_disagree"))
+check("PL.no_warning_when_agree", !disagree_warning("B1.default") && !disagree_warning("B1.ratio") &&
+      !has_flag(read_out("B1.default", ".fmmr.tsv.gz"), "starts_disagree"))
+# Forward fit of a true effect (slope 0.3) whose instrument at variant 30 also has a
+# direct effect on the outcome: the two starts disagree here too, and the start with
+# the lower ELBO is the one near the truth.
+set.seed(4001)
+G <- sim_geno(1500, 100, ar = 0.9, maf = c(0.1, 0.5))
+e1 <- rnorm(1500); x <- 0.35 * sc(30) + 0.3 * sc(80) + e1
+write_fixture("PT", G, x, 0.3 * x + 0.2 * sc(30) + 0.2 * sc(55) + 0.4 * e1 + rnorm(1500))
+pt <- fit("PT", "default")
+cat(sprintf("PT default start: %s gamma_alt %.4f elbo_alt %.4f\n", describe(pt), pt$gamma_alt, pt$elbo_alt))
+check("PT.true_effect_pleiotropic_instrument", pt$fit_status == "starts_disagree" && is.na(pt$mr_slope) &&
+      abs(pt$gamma_alt - 0.3) < abs(pt$gamma - 0.3) && abs(pt$elbo_shifted - pt$elbo_alt) < 2)
 finish_checks("fmmr_start")

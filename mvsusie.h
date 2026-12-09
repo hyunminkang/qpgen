@@ -16,7 +16,18 @@ struct FitOptions {
     int L = 10;
     int max_iter = 1000;
     double tol = 1e-3;
+    // Starting (or, without estimate_residual, fixed) residual covariance.
     Eigen::Matrix2d residual_covariance = Eigen::Matrix2d::Identity();
+    // Replace the residual covariance by E[(Y - XB)'(Y - XB)] / n after every sweep.
+    bool estimate_residual = false;
+    // Warm start: slot l < init_b.size() starts from posterior mean coefficients
+    // init_b[l] (p x 2, units of Y and of the design) and prior scale init_V(l), in
+    // the units of the patterns given to fit(). Other slots start at 0 and 1.
+    std::vector<Eigen::MatrixXd> init_b;
+    Eigen::VectorXd init_V;
+    // Return a non-finite posterior moment or ELBO in Result::failure instead of
+    // calling error(); the other fields of that Result are then not usable.
+    bool soft_fail = false;
 };
 
 struct Result {
@@ -26,7 +37,15 @@ struct Result {
     Eigen::MatrixXd mean[2], sd[2];  // signal x SNP, conditional on its location
     Eigen::MatrixXd trait_alpha[2];  // Pr(location=j, coefficient for trait t is nonzero)
     Eigen::MatrixXd lfsr;            // signal x trait, location-averaged local false sign rate
-    Eigen::MatrixXd outcome_lbf;     // signal x trait, single-trait profile of partial residuals
+    // signal x trait: location-weighted single-trait log BF of the partial residuals
+    // at the variants of the signal (no location prior; mvsusieR's lbf_outcome)
+    Eigen::MatrixXd lbf_trait;
+    Eigen::MatrixXd assignment;      // signal x SNP, Pr(location=j), null patterns included
+    Eigen::MatrixXd clfsr[2];        // signal x SNP, local false sign rate given location=j
+    Eigen::MatrixXd active;          // signal x SNP, Pr(location=j, some coefficient is nonzero)
+    Eigen::Matrix2d residual_covariance; // fixed value, or the estimate after the last sweep
+    Eigen::Matrix2d expected_rss;    // E[(Y - XB)'(Y - XB)] after the last sweep
+    std::string failure;             // set only with FitOptions::soft_fail
 };
 
 // fit() builds a new X'X only up to this many variants (and only for p <= n);

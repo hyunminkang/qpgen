@@ -4,6 +4,7 @@
 #include "qgenlib/qgen_error.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <random>
 #include <utility>
@@ -216,6 +217,25 @@ double prob_direct_larger(double aa, double bb, double gamma_mean, double gamma_
     return 0.5 * (std::erfc((center - limit) / scale) - std::erfc((center + limit) / scale));
 }
 
+// Residual::estimate: noise covariance Sigma of the two traits and its inverse.
+struct Noise {
+    double sxx = 1, syy = 1, sxy = 0;
+    double oxx = 1, oyy = 1, oxy = 0, logdet = 0;
+
+    // False, with the state unchanged, when Sigma is not safely positive definite.
+    bool set(double xx, double yy, double xy) {
+        if (!(xx > 1e-6 && yy > 1e-6 && 1.0 - xy * xy / (xx * yy) > 1e-8)) return false;
+        const double det = xx * yy - xy * xy;
+        sxx = xx; syy = yy; sxy = xy;
+        oxx = yy / det; oyy = xx / det; oxy = -xy / det;
+        logdet = std::log(det);
+        return true;
+    }
+};
+
+const char* const failure_elbo = "non-finite ELBO";
+const char* const failure_noise = "residual covariance not positive definite";
+
 // One variational state: the two effect families and the slope posterior N(g, var).
 struct Fit {
     Effects b, a;
@@ -223,6 +243,37 @@ struct Fit {
     double elbo = std::numeric_limits<double>::quiet_NaN();
     int iterations = 0;
     bool converged = false, failed = false;
+    const char* failure = nullptr;
+    Noise noise{}; // Residual::estimate only
+
+    void fail(const char* reason) {
+        failed = true;
+        failure = reason;
+    }
+};
+
+// ELBO rule plus the slope criteria of Options::gamma_tol, over successive sweeps.
+struct StopRule {
+    double previous = -std::numeric_limits<double>::infinity();
+    double step_previous = std::numeric_limits<double>::infinity();
+
+    bool stop(const Fit& f, double g_old, int i, const Options& opt) {
+        const double step = std::abs(f.g - g_old);
+        bool stop = std::abs(previous - f.elbo) < opt.tol;
+        if (stop && opt.gamma_tol > 0) {
+            const double sd = std::sqrt(f.var);
+            stop = step <= opt.gamma_tol * sd;
+            // Geometric extrapolation of the slope change still to come; needs
+            // two earlier steps and a step above roundoff.
+            if (stop && i >= 2 && step > 1e-8 * sd) {
+                const double ratio = step / step_previous;
+                stop = ratio < 1 && step * ratio / (1 - ratio) <= opt.gamma_rem_tol * sd;
+            }
+        }
+        previous = f.elbo;
+        step_previous = step;
+        return stop;
+    }
 };
 
 struct Model {
@@ -252,8 +303,7 @@ void run(Fit& f, const Model& m, const Options& opt, const char* label) {
     Effects& b = f.b;
     double& g = f.g;
     double& var = f.var;
-    double previous = -std::numeric_limits<double>::infinity();
-    double step_previous = std::numeric_limits<double>::infinity();
+    StopRule rule;
     for (int i = 0; i < opt.max_iter; ++i) {
         const double g_old = g;
         const double cross = m.q * (g - m.rho);
@@ -274,27 +324,88 @@ void run(Fit& f, const Model& m, const Options& opt, const char* label) {
                - m.q * (g - m.rho) * ba + b.neg_kl.sum() + a.neg_kl.sum() + g_kl;
         f.iterations = i + 1;
         if (!std::isfinite(f.elbo)) {
-            f.failed = true;
+            f.fail(failure_elbo);
             return;
         }
-        const double step = std::abs(g - g_old);
-        bool stop = std::abs(previous - f.elbo) < opt.tol;
-        if (stop && opt.gamma_tol > 0) {
-            const double sd = std::sqrt(var);
-            stop = step <= opt.gamma_tol * sd;
-            // Geometric extrapolation of the slope change still to come; needs
-            // two earlier steps and a step above roundoff.
-            if (stop && i >= 2 && step > 1e-8 * sd) {
-                const double ratio = step / step_previous;
-                stop = ratio < 1 && step * ratio / (1 - ratio) <= opt.gamma_rem_tol * sd;
-            }
-        }
-        if (stop) {
+        if (rule.stop(f, g_old, i, opt)) {
             f.converged = true;
             return;
         }
-        previous = f.elbo;
-        step_previous = step;
+        if ((i + 1) % 1000 == 0)
+            notice("FinemappingMR (%s start): sweep %d, gamma %.6g, ELBO %.6f", label, i + 1, g, f.elbo);
+    }
+}
+
+// Residual::estimate. Same sweeps for a general noise covariance Sigma (inverse
+// Omega), followed by Sigma <- expected residual covariance. The updates equal
+// those of run() when Sigma = [[1,rho],[rho,1]].
+struct EstModel {
+    const MatrixXd& ld;
+    const VectorXd& zx;
+    const VectorXd& zy;
+    double n, rn, sample_r;
+};
+
+void update_gamma_est(Fit& f, const EstModel& m, double bb) {
+    if (f.b.posterior.V.maxCoeff() == 0) {
+        f.g = 0;
+        f.var = gamma_prior_variance;
+        return;
+    }
+    const Noise& s = f.noise;
+    const double ba = f.b.mean.dot(f.a.ld_mean);
+    f.var = 1.0 / (1.0 / gamma_prior_variance + m.n * s.oyy * bb);
+    f.g = f.var * (m.rn * f.b.mean.dot(s.oyy * m.zy + s.oxy * m.zx) - m.n * s.oxy * bb - m.n * s.oyy * ba);
+}
+
+// Expected residual second moments per sample, traits scaled to unit variance.
+struct Moments {
+    double xx, yy, xy;
+};
+
+Moments residual_moments(const Fit& f, const EstModel& m, double bb) {
+    const Effects& a = f.a;
+    const Effects& b = f.b;
+    const double g = f.g;
+    const double ba = b.mean.dot(a.ld_mean);
+    const VectorXd y_mean = g * b.mean + a.mean;
+    return {1.0 - 2.0 * b.mean.dot(m.zx) / m.rn + bb,
+            1.0 - 2.0 * y_mean.dot(m.zy) / m.rn + (g * g + f.var) * bb + 2.0 * g * ba + a.expected_quadratic(),
+            m.sample_r - (b.mean.dot(m.zy) + y_mean.dot(m.zx)) / m.rn + g * bb + ba};
+}
+
+void run_est(Fit& f, const EstModel& m, const Options& opt, const char* label) {
+    Effects& a = f.a;
+    Effects& b = f.b;
+    Noise& s = f.noise;
+    double& g = f.g;
+    StopRule rule;
+    for (int i = 0; i < opt.max_iter; ++i) {
+        const double g_old = g;
+        a.update(m.rn * (s.oyy * m.zy + s.oxy * m.zx) - m.n * (s.oyy * g + s.oxy) * b.ld_mean, m.n * s.oyy, m.ld);
+        b.update(m.rn * ((s.oxx + g * s.oxy) * m.zx + (s.oxy + g * s.oyy) * m.zy) - m.n * (s.oxy + g * s.oyy) * a.ld_mean,
+                 m.n * (s.oxx + 2 * g * s.oxy + (g * g + f.var) * s.oyy), m.ld);
+        const double bb = b.expected_quadratic();
+        update_gamma_est(f, m, bb);
+        const Moments e = residual_moments(f, m, bb);
+        f.iterations = i + 1;
+        if (!s.set(e.xx, e.yy, e.xy)) {
+            f.fail(std::isfinite(e.xx) && std::isfinite(e.yy) && std::isfinite(e.xy) ? failure_noise : failure_elbo);
+            return;
+        }
+        const double g_kl = 0.5 * (1.0 + std::log(f.var / gamma_prior_variance)
+                                  - (f.var + g*g) / gamma_prior_variance);
+        // Full Gaussian term at the new Sigma; not comparable with run()'s shifted ELBO.
+        f.elbo = -0.5 * m.n * (s.logdet + s.oxx * e.xx + 2 * s.oxy * e.xy + s.oyy * e.yy)
+               + b.neg_kl.sum() + a.neg_kl.sum() + g_kl;
+        if (!std::isfinite(f.elbo)) {
+            f.fail(failure_elbo);
+            return;
+        }
+        if (rule.stop(f, g_old, i, opt)) {
+            f.converged = true;
+            return;
+        }
         if ((i + 1) % 1000 == 0)
             notice("FinemappingMR (%s start): sweep %d, gamma %.6g, ELBO %.6f", label, i + 1, g, f.elbo);
     }
@@ -311,7 +422,7 @@ const char* start_name(Start start) {
 }
 
 Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
-           int n, double rho, const Options& opt) {
+           int n, double rho, double sample_r, const Options& opt) {
     const int p = zx.size();
     const double nan = std::numeric_limits<double>::quiet_NaN();
     const double complement = (1.0 - rho) * (1.0 + rho);
@@ -319,26 +430,51 @@ Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
     const VectorXd bx = (std::sqrt(n) / complement) * (zx - rho * zy);
     const VectorXd ay = (std::sqrt(n) / complement) * (zy - rho * zx);
     const Model model{ld, bx, ay, static_cast<double>(n), q, rho};
+    const bool estimate = opt.residual == Residual::estimate;
+    const double rn = std::sqrt(n);
+    const EstModel est_model{ld, zx, zy, static_cast<double>(n), rn, sample_r};
+    auto sweeps = [&](Fit& f, const char* label) {
+        if (estimate) run_est(f, est_model, opt, label);
+        else run(f, model, opt, label);
+    };
     Result out{};
     out.gamma_alt = out.elbo_alt = nan;
+    out.resid_var_x = out.resid_var_y = out.resid_corr = nan;
+    out.conservative_se = estimate || opt.se == Se::conservative ||
+                          (opt.se == Se::automatic && std::abs(rho) >= 0.5);
     const double lead_abs = zx.cwiseAbs().maxCoeff(&out.lead);
 
     Fit chosen{Effects(std::min(p, opt.Lx), p, opt.output_lbf), Effects(std::min(p, opt.Ly), p, opt.output_lbf)};
     out.start = opt.start;
-    if (opt.start == Start::reference) {
-        run(chosen, model, opt, "reference");
+    if (estimate && !chosen.noise.set(1, 1, rho)) {
+        chosen.fail(failure_noise);
+    } else if (opt.start == Start::reference) {
+        sweeps(chosen, "reference");
     } else {
         // Exposure-only pass: with the slope at rho, no slope variance and no
         // direct effects, the exposure update has score sqrt(n) z_x and precision n.
+        // Residual::estimate also updates the exposure's residual variance there.
         const VectorXd sx = std::sqrt(n) * zx;
         Effects& b = chosen.b;
         double previous = -std::numeric_limits<double>::infinity();
+        double resid_x = 1;
         while (out.start_iterations < opt.start_max_iter) {
-            b.update(sx, n, ld);
+            double elbo;
             ++out.start_iterations;
-            const double elbo = b.mean.dot(sx) - 0.5 * n * b.expected_quadratic() + b.neg_kl.sum();
+            if (estimate) {
+                b.update(sx / resid_x, n / resid_x, ld);
+                resid_x = 1.0 - 2.0 * b.mean.dot(zx) / rn + b.expected_quadratic();
+                if (resid_x <= 1e-6) {
+                    chosen.fail(failure_noise);
+                    break;
+                }
+                elbo = -0.5 * n * (std::log(resid_x) + 1.0) + b.neg_kl.sum();
+            } else {
+                b.update(sx, n, ld);
+                elbo = b.mean.dot(sx) - 0.5 * n * b.expected_quadratic() + b.neg_kl.sum();
+            }
             if (!std::isfinite(elbo)) {
-                chosen.failed = true;
+                chosen.fail(failure_elbo);
                 break;
             }
             if (std::abs(elbo - previous) < opt.tol) {
@@ -349,15 +485,28 @@ Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
         }
         if (!chosen.failed) {
             Fit zero = chosen; // g = 0, var = 0
-            update_gamma(chosen, model, b.expected_quadratic());
+            if (estimate) {
+                // Slope from Sigma = [[1,rho],[rho,1]], then the first Sigma of each start.
+                const double bb = b.expected_quadratic();
+                update_gamma_est(chosen, est_model, bb);
+                for (Fit* f : {&chosen, &zero}) {
+                    const Moments e = residual_moments(*f, est_model, bb);
+                    if (!f->noise.set(e.xx, e.yy, e.xy)) f->fail(failure_noise);
+                }
+            } else {
+                update_gamma(chosen, model, b.expected_quadratic());
+            }
+            auto start_from = [&](Fit& f, const char* label) {
+                if (!f.failed) sweeps(f, label);
+            };
             if (opt.start == Start::zero) {
                 chosen = std::move(zero);
-                run(chosen, model, opt, "zero");
+                start_from(chosen, "zero");
             } else {
                 out.start = Start::ratio;
-                run(chosen, model, opt, "ratio");
+                start_from(chosen, "ratio");
                 if (opt.start == Start::both) {
-                    run(zero, model, opt, "zero");
+                    start_from(zero, "zero");
                     // The dropped ELBO terms are the same for both fits.
                     const bool take_zero = !zero.failed && (chosen.failed || zero.elbo > chosen.elbo + 1e-6);
                     if (take_zero) {
@@ -381,6 +530,7 @@ Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
     out.iterations = chosen.iterations;
     out.converged = chosen.converged;
     out.failed = chosen.failed;
+    out.failure = chosen.failure;
     if (out.failed) {
         out.status = "failed";
         out.gamma = out.gamma_var = out.total_var = out.conservative_var = out.elbo = nan;
@@ -393,6 +543,17 @@ Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
     else if (!out.converged) out.status = "max_iter";
     else if (lead_abs < opt.min_exposure_z) out.status = "weak_exposure";
     else out.status = "converged";
+
+    // Constants of the slope's conditional posterior given the SNP effects.
+    const Noise& noise = chosen.noise;
+    const VectorXd est_ay = estimate ? VectorXd(rn * (noise.oyy * zy + noise.oxy * zx)) : VectorXd();
+    const VectorXd& s_ay = estimate ? est_ay : ay;
+    const double s_q = estimate ? n * noise.oyy : q;
+    const double s_rho = estimate ? -noise.oxy / noise.oyy : rho;
+    const double s_complement = estimate ? 1.0 - noise.sxy * noise.sxy / (noise.sxx * noise.syy) : complement;
+    out.resid_var_x = noise.sxx;
+    out.resid_var_y = noise.syy;
+    out.resid_corr = estimate ? noise.sxy / std::sqrt(noise.sxx * noise.syy) : rho;
 
     std::mt19937 rng(opt.seed);
     // Keep the SNP draws used for the one-step gamma uncertainty reproducible.
@@ -409,9 +570,9 @@ Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
         const double bb = std::max(0.0, ld_product(beta, ld, beta));
         const double ba = ld_product(beta, ld, direct);
         double by = 0;
-        for (const auto& e : beta) by += e.second * ay(e.first);
-        const double cond_var = 1.0 / (1.0 / gamma_prior_variance + q * bb);
-        const double cond_mean = cond_var * (by + q * (rho * bb - ba));
+        for (const auto& e : beta) by += e.second * s_ay(e.first);
+        const double cond_var = 1.0 / (1.0 / gamma_prior_variance + s_q * bb);
+        const double cond_mean = cond_var * (by + s_q * (s_rho * bb - ba));
         sum_var += cond_var;
         const double delta = cond_mean - mean;
         mean += delta / (k + 1.0);
@@ -440,7 +601,12 @@ Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
     out.gamma = g;
     out.gamma_var = var;
     out.total_var = (sum_var + m2) / opt.samples;
-    out.conservative_var = (sum_var / complement + m2) / opt.samples;
+    out.conservative_var = (sum_var / s_complement + m2) / opt.samples;
+    // Two converged starts at different slopes: the reported fit is one of two modes.
+    out.starts_disagree = out.converged && out.converged_alt && std::isfinite(out.gamma_alt) &&
+                          std::abs(g - out.gamma_alt) > std::sqrt(out.total_var);
+    if (out.starts_disagree && !opt.keep_disagree && !std::strcmp(out.status, "converged"))
+        out.status = "starts_disagree";
     out.exposure_local_var = exposure.summarize();
     out.outcome_mediated_var = mediated.summarize();
     out.outcome_direct_var = direct_var.summarize();

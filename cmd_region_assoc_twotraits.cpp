@@ -185,12 +185,18 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     mvsusie::FitOptions mv_options;
     std::string mv_prior_path;
     std::string mv_corr_arg;
-    double mv_corr = std::numeric_limits<double>::quiet_NaN();
+    std::string mv_residual = "estimate"; // estimate, or total = fixed at the covariance of the adjusted traits
+    std::string mv_residual_var_arg;      // V1,V2: fixed residual variances of the standardized traits
+    mvsusie::RegionOptions mv_region;
+    mv_region.start = "both";
+    mv_region.pip_min_lbf = 2;
 
     bool do_fmmr = false;
     fmmr::Options fmmr_opt;
     std::string fmmr_direction = "both";
     std::string fmmr_start = "both";
+    std::string fmmr_se = "auto";
+    std::string fmmr_residual = "total";
     std::string fmmr_rho_arg;
     double fmmr_rho = std::numeric_limits<double>::quiet_NaN();
 
@@ -276,9 +282,13 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     LONG_PARAM("output-lbf", &output_lbf, "Also write per-variant log Bayes factors (one column per single effect) for SuSiE, mvSuSiE or FinemappingMR")
 
     LONG_PARAM_GROUP("Paired multivariate SuSiE options", NULL)
-    LONG_PARAM("mvsusie", &do_mvsusie, "Jointly fine-map the paired traits using the published two-trait canonical prior and EM signal scales")
-    LONG_STRING_PARAM("mvsusie-prior", &mv_prior_path, "Custom TSV of fixed covariance patterns: name, weight, var_trait1, cov_12, var_trait2 (on standardized traits and genotypes)")
-    LONG_STRING_PARAM("mvsusie-residual-corr", &mv_corr_arg, "Fixed residual correlation between the two standardized traits (default: sample correlation after adjustment)")
+    LONG_PARAM("mvsusie", &do_mvsusie, "Jointly fine-map the paired traits with a fixed mixture prior over covariance patterns and EM signal scales")
+    LONG_STRING_PARAM("mvsusie-prior", &mv_prior_path, "Prior patterns: canonical (default; the published seven patterns, equal weights), coloc (single-trait weights p1/s and p2/s, nine shared variance-ratio patterns sharing p12/s, s = p1 + p2 + p12, from --coloc-p1/p2/p12), or a TSV of patterns: name, weight, var_trait1, cov_12, var_trait2 (standardized traits and genotypes; only relative sizes matter)")
+    LONG_STRING_PARAM("mvsusie-residual", &mv_residual, "Residual covariance of the joint fit: estimate (default; the 2x2 matrix is re-estimated every sweep), or total = fixed at the covariance of the adjusted traits")
+    LONG_STRING_PARAM("mvsusie-residual-var", &mv_residual_var_arg, "V1,V2: fixed residual variances of the two standardized traits, each in (0,1] (implies a fixed residual covariance)")
+    LONG_STRING_PARAM("mvsusie-residual-corr", &mv_corr_arg, "Fixed residual correlation between the two standardized traits (implies a fixed residual covariance; default: sample correlation after adjustment)")
+    LONG_DOUBLE_PARAM("mvsusie-pip-min-lbf", &mv_region.pip_min_lbf, "SNP-level pip_* and mean_beta_* use signals with a credible set or component lbf at least this value; 0 uses all signals (default: 2)")
+    LONG_STRING_PARAM("mvsusie-start", &mv_region.start, "Start of the joint fit: both (default; the null start and a start from the merged credible sets of the two independent SuSiE fits, the higher ELBO is reported), default (null start only), or susie (SuSiE start only). The SuSiE fits are run for this also without --susie")
     LONG_INT_PARAM("mvsusie-max-iter", &mv_options.max_iter, "Maximum number of joint IBSS sweeps (default: 1000); uses --susie-L, --susie-tol, --susie-coverage and --susie-min-abs-corr")
 
     LONG_PARAM_GROUP("Colocalization options", NULL)
@@ -300,6 +310,9 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     LONG_DOUBLE_PARAM("fmmr-tol", &fmmr_opt.tol, "Absolute tolerance on successive ELBO values (default: 1e-4)")
     LONG_DOUBLE_PARAM("fmmr-gamma-tol", &fmmr_opt.gamma_tol, "Also require the slope to change by at most this many posterior SDs in a sweep, with an extrapolated remaining change of at most 0.05 SD; 0 uses the ELBO rule alone, as the R package (default: 1e-3)")
     LONG_DOUBLE_PARAM("fmmr-min-exposure-z", &fmmr_opt.min_exposure_z, "Report the slope as NA (fit_status weak_exposure) when the largest |z| of the exposure is below this value; 0 disables (default: 6)")
+    LONG_PARAM("fmmr-keep-disagree", &fmmr_opt.keep_disagree, "With --fmmr-start both, keep fit_status converged and report the slope when the two converged starts differ by more than sqrt(gamma_total_var) (default: fit_status starts_disagree, slope NA; the flag starts_disagree is written either way)")
+    LONG_STRING_PARAM("fmmr-se", &fmmr_se, "Variance of corrected_se and the interval: auto (default; conservative when |rho| >= 0.5, else standard), standard (gamma_total_var), or conservative (gamma_total_var_conservative)")
+    LONG_STRING_PARAM("fmmr-residual", &fmmr_residual, "Noise covariance of the model: total (default; unit variances and correlation rho, as the R package) or estimate (the 2x2 residual covariance is re-estimated every sweep; the conservative SE is used and --fmmr-rho is not allowed)")
     LONG_INT_PARAM("fmmr-samples", &fmmr_opt.samples, "Posterior draws for MR slope uncertainty and local genetic variance summaries (default: 1000)")
     LONG_INT_PARAM("fmmr-seed", &fmmr_opt.seed, "Non-negative seed for the posterior draws (default: 1)")
     END_LONG_PARAMS();
@@ -350,6 +363,15 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     if ( (run_susie || do_mvsusie) && susie_L < 1 ) {
         error("--susie-L must be >= 1 (got %d)", susie_L);
     }
+    // the coloc priors are also the class weights of --mvsusie-prior coloc
+    if ( run_coloc || (do_mvsusie && mv_prior_path == "coloc") ) {
+        if ( !(coloc_p1 > 0 && coloc_p1 < 1) || !(coloc_p2 > 0 && coloc_p2 < 1) || !(coloc_p12 > 0 && coloc_p12 < 1) ) {
+            error("--coloc-p1, --coloc-p2 and --coloc-p12 must be in (0, 1) (got %g, %g, %g)", coloc_p1, coloc_p2, coloc_p12);
+        }
+        if ( !(coloc_p1 + coloc_p2 + coloc_p12 < 1) ) {
+            error("--coloc-p1 + --coloc-p2 + --coloc-p12 must be below 1 (got %g)", coloc_p1 + coloc_p2 + coloc_p12);
+        }
+    }
     std::vector<mvsusie::Pattern> mv_prior;
     if (do_mvsusie) {
         mv_options.L = susie_L;
@@ -358,15 +380,58 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
             error("--mvsusie requires positive --mvsusie-max-iter and --susie-tol");
         if (!(susie_coverage > 0 && susie_coverage <= 1 && susie_min_abs_corr >= 0 && susie_min_abs_corr <= 1))
             error("--mvsusie requires --susie-coverage in (0,1] and --susie-min-abs-corr in [0,1]");
-        if (!mv_corr_arg.empty()) {
+        if (mv_residual != "estimate" && mv_residual != "total")
+            error("--mvsusie-residual must be estimate or total (got '%s')", mv_residual.c_str());
+        if (mv_region.start != "both" && mv_region.start != "default" && mv_region.start != "susie")
+            error("--mvsusie-start must be both, default or susie (got '%s')", mv_region.start.c_str());
+        if (!(std::isfinite(mv_region.pip_min_lbf) && mv_region.pip_min_lbf >= 0))
+            error("--mvsusie-pip-min-lbf must be a finite number >= 0 (got %g)", mv_region.pip_min_lbf);
+        if (given("mvsusie-residual-corr")) {
             char* end = nullptr;
-            mv_corr = std::strtod(mv_corr_arg.c_str(), &end);
-            if (*end != '\0' || !(std::abs(mv_corr) < 1))
+            mv_region.residual_corr = std::strtod(mv_corr_arg.c_str(), &end);
+            if (end == mv_corr_arg.c_str() || *end != '\0' || !(std::abs(mv_region.residual_corr) < 1))
                 error("--mvsusie-residual-corr must be a number strictly between -1 and 1");
         }
-        mv_prior = mvsusie::read_prior(mv_prior_path);
-    } else if (!mv_prior_path.empty() || !mv_corr_arg.empty()) {
-        error("--mvsusie-prior and --mvsusie-residual-corr require --mvsusie");
+        if (given("mvsusie-residual-var")) {
+            const char* text = mv_residual_var_arg.c_str();
+            char* end = nullptr;
+            mv_region.residual_var(0) = std::strtod(text, &end);
+            bool valid = end != text && *end == ',';
+            if (valid) {
+                const char* second = end + 1;
+                mv_region.residual_var(1) = std::strtod(second, &end);
+                valid = end != second && *end == '\0';
+            }
+            if (!valid || !(mv_region.residual_var.minCoeff() > 0 && mv_region.residual_var.maxCoeff() <= 1))
+                error("--mvsusie-residual-var must be two comma-separated numbers V1,V2, each in (0,1] (got '%s')", text);
+        }
+        // Fixed values take the place of the default mode, not of an explicit one.
+        const bool mv_fixed = given("mvsusie-residual-var") || given("mvsusie-residual-corr");
+        const char* const mv_fixed_by = given("mvsusie-residual-var") && given("mvsusie-residual-corr") ? "--mvsusie-residual-var and --mvsusie-residual-corr"
+                                        : given("mvsusie-residual-var") ? "--mvsusie-residual-var" : "--mvsusie-residual-corr";
+        if (mv_fixed && given("mvsusie-residual") && mv_residual == "estimate")
+            error("--mvsusie-residual estimate cannot be combined with %s, which fix the residual covariance", mv_fixed_by);
+        if (given("mvsusie-residual-var") && given("mvsusie-residual") && mv_residual == "total")
+            error("--mvsusie-residual total fixes the residual variances at 1 and cannot be combined with --mvsusie-residual-var");
+        mv_options.estimate_residual = !mv_fixed && mv_residual == "estimate";
+        mv_region.residual_mode = mv_fixed ? "fixed" : mv_residual;
+        if (mv_fixed)
+            notice("mvSuSiE residual covariance fixed: %s given", mv_fixed_by);
+        else
+            notice("mvSuSiE residual covariance: %s", mv_options.estimate_residual ? "estimated each sweep (--mvsusie-residual estimate)"
+                                                      : "fixed at the covariance of the adjusted traits (--mvsusie-residual total)");
+        mv_region.coverage = susie_coverage;
+        mv_region.purity = susie_min_abs_corr;
+        if (given("mvsusie-prior") && mv_prior_path.empty())
+            error("--mvsusie-prior must be canonical, coloc or the path of a TSV of patterns (got an empty value)");
+        mv_prior = mvsusie::read_prior(mv_prior_path, coloc_p1, coloc_p2, coloc_p12);
+    } else {
+        if (given("mvsusie-prior") || given("mvsusie-residual-corr"))
+            error("--mvsusie-prior and --mvsusie-residual-corr require --mvsusie");
+        std::string ignored;
+        for (const char* name : {"mvsusie-residual", "mvsusie-residual-var", "mvsusie-pip-min-lbf", "mvsusie-start"})
+            if (given(name)) ignored += std::string(ignored.empty() ? "--" : ", --") + name;
+        if (!ignored.empty()) warning("%s given without --mvsusie and will be ignored", ignored.c_str());
     }
     if (do_fmmr) {
         if (fmmr_direction != "both" && fmmr_direction != "forward" && fmmr_direction != "reverse")
@@ -376,6 +441,21 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
         else if (fmmr_start == "zero") fmmr_opt.start = fmmr::Start::zero;
         else if (fmmr_start == "reference") fmmr_opt.start = fmmr::Start::reference;
         else error("--fmmr-start must be both, ratio, zero, or reference (got '%s')", fmmr_start.c_str());
+        if (fmmr_se == "auto") fmmr_opt.se = fmmr::Se::automatic;
+        else if (fmmr_se == "standard") fmmr_opt.se = fmmr::Se::standard;
+        else if (fmmr_se == "conservative") fmmr_opt.se = fmmr::Se::conservative;
+        else error("--fmmr-se must be auto, standard, or conservative (got '%s')", fmmr_se.c_str());
+        if (fmmr_residual == "total") fmmr_opt.residual = fmmr::Residual::total;
+        else if (fmmr_residual == "estimate") fmmr_opt.residual = fmmr::Residual::estimate;
+        else error("--fmmr-residual must be total or estimate (got '%s')", fmmr_residual.c_str());
+        if (fmmr_opt.residual == fmmr::Residual::estimate) {
+            if (given("fmmr-rho"))
+                error("--fmmr-rho cannot be used with --fmmr-residual estimate: the residual correlation is estimated");
+            if (fmmr_opt.se == fmmr::Se::standard)
+                warning("--fmmr-se standard is ignored with --fmmr-residual estimate: the conservative variance is used");
+        }
+        if (fmmr_opt.keep_disagree && fmmr_opt.start != fmmr::Start::both)
+            warning("--fmmr-keep-disagree has no effect without --fmmr-start both");
         if (!(std::isfinite(fmmr_opt.gamma_tol) && fmmr_opt.gamma_tol >= 0))
             error("--fmmr-gamma-tol must be a finite number >= 0 (got %g)", fmmr_opt.gamma_tol);
         if (!(std::isfinite(fmmr_opt.min_exposure_z) && fmmr_opt.min_exposure_z >= 0))
@@ -386,7 +466,7 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
             error("--fmmr requires positive Lx, Ly, max-iter and tol, at least 2 variance draws and a non-negative seed");
         if (!(susie_coverage > 0 && susie_coverage <= 1 && susie_min_abs_corr >= 0 && susie_min_abs_corr <= 1))
             error("--fmmr requires credible-set coverage in (0,1] and purity in [0,1]");
-        if (!fmmr_rho_arg.empty()) {
+        if (given("fmmr-rho")) {
             char* end;
             fmmr_rho = std::strtod(fmmr_rho_arg.c_str(), &end);
             if (end == fmmr_rho_arg.c_str() || *end || !(std::abs(fmmr_rho) < 1))
@@ -396,7 +476,8 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     if (!do_fmmr) {
         std::string ignored;
         for (const char* name : {"fmmr-direction", "fmmr-rho", "fmmr-Lx", "fmmr-Ly", "fmmr-start", "fmmr-max-iter",
-                                 "fmmr-tol", "fmmr-gamma-tol", "fmmr-min-exposure-z", "fmmr-samples", "fmmr-seed"})
+                                 "fmmr-tol", "fmmr-gamma-tol", "fmmr-min-exposure-z", "fmmr-keep-disagree", "fmmr-se",
+                                 "fmmr-residual", "fmmr-samples", "fmmr-seed"})
             if (given(name)) ignored += std::string(ignored.empty() ? "--" : ", --") + name;
         if (!ignored.empty()) warning("%s given without --fmmr and will be ignored", ignored.c_str());
     }
@@ -406,7 +487,11 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     if ( run_coloc && !run_susie ) {
         error("--coloc requires --susie (coloc.susie runs on top of the SuSiE fits)");
     }
-    if ( run_susie ) {
+    // The second start of mvSuSiE needs the SuSiE fits; without --susie they are
+    // computed with the same --susie-* settings and no SuSiE file is written.
+    const bool susie_for_start = do_mvsusie && !run_susie && mv_region.start != "default";
+    const bool need_susie_fits = run_susie || susie_for_start;
+    if ( need_susie_fits ) {
         if ( susie_max_iter < 1 ) {
             error("--susie-max-iter must be >= 1 (got %d)", susie_max_iter);
         }
@@ -420,16 +505,10 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
             error("--susie-min-abs-corr must be in [0, 1] (got %g)", susie_min_abs_corr);
         }
     }
-    if ( run_susie && susie_residual != "estimate" && susie_residual != "total" ) {
+    if ( need_susie_fits && susie_residual != "estimate" && susie_residual != "total" ) {
         error("--susie-residual must be estimate or total (got '%s')", susie_residual.c_str());
     }
     if ( run_coloc ) {
-        if ( !(coloc_p1 > 0 && coloc_p1 < 1) || !(coloc_p2 > 0 && coloc_p2 < 1) || !(coloc_p12 > 0 && coloc_p12 < 1) ) {
-            error("--coloc-p1, --coloc-p2 and --coloc-p12 must be in (0, 1) (got %g, %g, %g)", coloc_p1, coloc_p2, coloc_p12);
-        }
-        if ( !(coloc_p1 + coloc_p2 + coloc_p12 < 1) ) {
-            error("--coloc-p1 + --coloc-p2 + --coloc-p12 must be below 1 (got %g)", coloc_p1 + coloc_p2 + coloc_p12);
-        }
         if ( coloc_abf != "fallback" && coloc_abf != "always" && coloc_abf != "never" ) {
             error("--coloc-abf must be fallback, always or never (got '%s')", coloc_abf.c_str());
         }
@@ -549,7 +628,9 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     // See region-assoc: the genotype matrix is moved into a SuSiE design, which
     // centers and (unless --susie-no-standardize) scales its columns in place.
     const int32_t n_samples = (int32_t)Y.rows();
-    const bool standardize_design = !susie_no_standardize || (do_mvsusie && !run_susie);
+    // --susie-no-standardize applies to the SuSiE fits, also to those run only for
+    // the mvSuSiE start; the joint fit then takes a standardized copy.
+    const bool standardize_design = !susie_no_standardize || !need_susie_fits;
     susie::SusieDesign design(std::move(input.geno_chunk.geno_mat), standardize_design);
     const Eigen::MatrixXd XtY_std = design.crossprod(Y);           // p x 2, design scale
     const Eigen::VectorXd& col_scale = design.col_scale();
@@ -635,7 +716,7 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     // uses it when p <= n, and mvSuSiE (when it shares this design) picks up the
     // cached matrix.
     const bool mv_shares_design = do_mvsusie && standardize_design;
-    if ( n_usable > 0 && (do_fmmr || ((run_susie || (mv_shares_design && n_vars <= mvsusie::gram_max_p)) && n_vars <= n_samples)) ) {
+    if ( n_usable > 0 && (do_fmmr || ((need_susie_fits || (mv_shares_design && n_vars <= mvsusie::gram_max_p)) && n_vars <= n_samples)) ) {
         notice("Building X'X once for the fine-mapping methods (%d x %d, %.2f GB)", n_vars, n_vars, 8.0 * n_vars * n_vars / 1e9);
         design.XtX();
     }
@@ -662,7 +743,11 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
             hts_close(wsnp);
         }
     }
-    else if ( run_susie ) {
+    else if ( need_susie_fits && n_usable > 0 && susie_for_start &&
+              !(n_samples > 1 && paired_y.allFinite() && paired_y.colwise().squaredNorm().minCoeff() > 0) ) {
+        warning("The SuSiE fits for the mvSuSiE start are skipped: they need at least two samples and two finite traits with nonzero variance");
+    }
+    else if ( need_susie_fits && n_usable > 0 ) {
         susie::SusieOptions sopt;
         sopt.L = susie_L;
         sopt.max_iter = susie_max_iter;
@@ -670,16 +755,19 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
         sopt.standardize = !susie_no_standardize; // already applied by the shared design
         sopt.estimate_residual_variance = (susie_residual == "estimate");
 
-        // credible-set output: one row per variant that belongs to a credible set
-        hprintf(wcs, "%s", SUSIE_CS_HEADER);
-        // per-effect output: one row per trait and single effect, with the fit summary
-        hprintf(weff, "%s", SUSIE_EFFECTS_HEADER);
-        // optional per-variant LBF output: one row per variant, --susie-L lbf columns
-        if ( output_lbf ) hprintf(wlbf, "%s%s\n", SUSIE_LBF_HEADER, susie::lbf_header(susie_L).c_str());
+        if ( run_susie ) {
+            // credible-set output: one row per variant that belongs to a credible set
+            hprintf(wcs, "%s", SUSIE_CS_HEADER);
+            // per-effect output: one row per trait and single effect, with the fit summary
+            hprintf(weff, "%s", SUSIE_EFFECTS_HEADER);
+            // optional per-variant LBF output: one row per variant, --susie-L lbf columns
+            if ( output_lbf ) hprintf(wlbf, "%s%s\n", SUSIE_LBF_HEADER, susie::lbf_header(susie_L).c_str());
+        }
 
-        notice("Running SuSiE fine-mapping for traits %s and %s over %d variants (residual variance: %s)",
+        notice("Running SuSiE fine-mapping for traits %s and %s over %d variants (residual variance: %s)%s",
                trait1.c_str(), trait2.c_str(), n_vars,
-               sopt.estimate_residual_variance ? "estimated" : "fixed at the variance of the adjusted trait");
+               sopt.estimate_residual_variance ? "estimated" : "fixed at the variance of the adjusted trait",
+               run_susie ? "" : "; used only for the mvSuSiE start (--mvsusie-start), no SuSiE file is written");
         susie_res.reserve(n_traits);
         for(int32_t t = 0; t < n_traits; ++t) {
             const std::string& trait = trait_names[t];
@@ -691,6 +779,7 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
                    res.fit.elbo.empty() ? std::numeric_limits<double>::quiet_NaN() : res.fit.elbo.back());
             if ( !res.fit.converged )
                 warning("SuSiE did not converge for trait %s within %d iterations; consider increasing --susie-max-iter", trait.c_str(), susie_max_iter);
+            if ( !run_susie ) continue; // fits only, for the mvSuSiE start
 
             // one row per variant in each credible set
             for(int32_t c = 0; c < (int32_t)res.cs.size(); ++c) {
@@ -770,12 +859,14 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
                 }
             }
         }
-        hts_close(wcs);
-        hts_close(weff);
-        if ( wlbf ) hts_close(wlbf);
-        notice("SuSiE credible sets written to %s", cs_path.c_str());
-        notice("SuSiE per-effect summary written to %s", effects_path.c_str());
-        if ( output_lbf ) notice("SuSiE per-variant LBF written to %s", lbf_path.c_str());
+        if ( run_susie ) {
+            hts_close(wcs);
+            hts_close(weff);
+            if ( wlbf ) hts_close(wlbf);
+            notice("SuSiE credible sets written to %s", cs_path.c_str());
+            notice("SuSiE per-effect summary written to %s", effects_path.c_str());
+            if ( output_lbf ) notice("SuSiE per-variant LBF written to %s", lbf_path.c_str());
+        }
     }
 
     // ---- coloc (optional) ---------------------------------------------------
@@ -939,10 +1030,16 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
 
     // ---- mvSuSiE: one joint fit of the paired traits (optional) -------------
     if (do_mvsusie) {
+        // The SuSiE coefficients are per unit of the SuSiE design's columns; their
+        // SDs convert them to the standardized genotypes of the joint fit.
+        mvsusie::SusieFits mv_susie;
+        if ( (int32_t)susie_res.size() == n_traits && n_samples > 1 ) {
+            mv_susie.fits = &susie_res;
+            mv_susie.col_sd = (design.xtx() / (n_samples - 1.0)).sqrt().matrix();
+        }
         auto run_joint = [&](susie::SusieDesign& joint_design, const Eigen::MatrixXd& joint_xty) {
             mvsusie::run_region(joint_design, paired_y, joint_xty, input.geno_chunk, rect_results,
-                                trait_names, region_str, mv_outputs, mv_prior, mv_options,
-                                susie_coverage, susie_min_abs_corr, mv_corr);
+                                trait_names, region_str, mv_outputs, mv_prior, mv_options, mv_region, mv_susie);
         };
         if (standardize_design) {
             run_joint(design, XtY_std);

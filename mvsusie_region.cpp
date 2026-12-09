@@ -4,7 +4,9 @@
 #include <array>
 #include <cerrno>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <limits>
 #include <set>
 #include <sstream>
@@ -39,15 +41,21 @@ const char* const variant_columns = "REF\tALT\tALT_AF\tMAF\tALT_AC\tAN\tn_genoty
 
 void write_headers(const RegionOutputs& out, const std::vector<Pattern>& patterns, int lbf_columns) {
     hprintf(out.signals, "#trait1\ttrait2\tregion\tsignal_id\tstatus\tn_fit\tn_variants\tniter\tconverged\telbo"
-                         "\tresidual_corr\tprior_variance\tcomponent_lbf\tp_null\tp_trait1_only\tp_trait2_only"
-                         "\tp_shared\tlfsr_trait1\tlfsr_trait2\tsingle_trait_lbf_trait1\tsingle_trait_lbf_trait2"
-                         "\tlead_variant\tlead_prob_given_active\tcandidate_set_size\tcoverage\tmin_abs_ld\tduplicate_of");
+                         "\tstart\tstart_status\telbo_default_start\telbo_susie_start\telbo_diff_starts"
+                         "\tn_susie_cs_trait1\tn_susie_cs_trait2"
+                         "\tresidual_mode\tresidual_var_trait1\tresidual_var_trait2\tresidual_corr\tprior_variance"
+                         "\tcomponent_lbf\tin_pip\tp_null\tp_trait1_only\tp_trait2_only"
+                         "\tp_shared\tlfsr_trait1\tlfsr_trait2\tlbf_trait1\tlbf_trait2"
+                         "\tlead_variant\tlead_prob_given_active\tcandidate_set_size\tcoverage\tmin_abs_ld\tduplicate_of"
+                         "\tsusie_cs_trait1\tsusie_cs_trait2\tsusie_cs_disjoint");
     for (const auto& p : patterns) hprintf(out.signals, "\tp_pattern.%s", p.name.c_str());
     hprintf(out.signals, "\n");
     hprintf(out.sets, "#trait1\ttrait2\tregion\tsignal_id\tvariant\tprob_given_active\tcs_size\tcoverage"
-                      "\tmin_abs_ld\tbeta_trait1\tsd_trait1\tbeta_trait2\tsd_trait2\t%s\n", variant_columns);
+                      "\tmin_abs_ld\tbeta_trait1\tsd_trait1\tbeta_trait2\tsd_trait2\tclfsr_trait1\tclfsr_trait2\t%s\n",
+            variant_columns);
     hprintf(out.snps, "#trait1\ttrait2\tregion\tvariant\tpip_any\tpip_trait1\tpip_trait2\tpip_both_traits"
-                      "\tmean_beta_trait1\tmean_beta_trait2\tcs_ids\t%s\n", variant_columns);
+                      "\tpip_any_all\tlfsr_trait1\tlfsr_trait2\tmean_beta_trait1\tmean_beta_trait2\tcs_ids\t%s\n",
+            variant_columns);
     if (out.lbf) {
         hprintf(out.lbf, "#trait1\ttrait2\tregion\tvariant\tpip_any");
         for (int l = 1; l <= lbf_columns; ++l) hprintf(out.lbf, "\tlbf.L%d", l);
@@ -71,17 +79,141 @@ void write_variant_stats(htsFile* fp, const genotype_chunk& g,
             marginal[1].beta, marginal[1].se, marginal[1].log10p);
 }
 
+bool share_variant(const std::vector<int32_t>& a, const std::vector<int32_t>& b) { // both sorted
+    size_t i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (a[i] == b[j]) return true;
+        if (a[i] < b[j]) ++i; else ++j;
+    }
+    return false;
+}
+
+// Credible sets of the independent SuSiE fits, in the units of the joint fit
+// (standardized genotypes and traits), and the start built from them.
+struct SusieSet {
+    int cs_id;                      // 1-based, as in the SuSiE credible-set output
+    int32_t lead;                   // design column with the largest alpha
+    std::vector<int32_t> variables; // design columns, sorted
+    Eigen::VectorXd b;              // posterior mean coefficients, all variants
+    double V, lbf;                  // second moment of the effect; log BF of the single effect
+};
+struct SusieStart {
+    std::vector<SusieSet> sets[2];
+    std::vector<Eigen::MatrixXd> b;
+    std::vector<double> V;
+    int n_dropped = 0;
+};
+
+// Merge rule (the same in tests/testlib/mvsusie_ref.R, mvs_susie_start): trait-1
+// sets in descending lbf, each taking the unmerged trait-2 set that shares a
+// variant with it and has the largest lbf. A merged slot has both coefficient
+// columns, the larger V and the summed lbf. Slots are kept in descending lbf,
+// at most L. Without merging, a shared signal starts as two single-trait
+// signals at one variant and stays there.
+bool build_susie_start(const SusieFits& in, const susie::SusieDesign& design, const Eigen::Vector2d& trait_sd,
+                       int L, SusieStart& out) {
+    const int p = design.p();
+    if (!in.fits || in.fits->size() != 2 || in.col_sd.size() != p) return false;
+    for (int t = 0; t < 2; ++t) {
+        const susie::SusieResult& res = (*in.fits)[t];
+        const susie::SusieFit& f = res.fit;
+        if (f.alpha.cols() != p || f.mu.cols() != p || f.mu2.cols() != p) return false;
+        for (size_t c = 0; c < res.cs.size(); ++c) {
+            const int l = res.cs[c].effect_index;
+            if (l < 0 || l >= f.alpha.rows() || res.cs[c].variables.empty()) return false;
+            SusieSet set;
+            set.cs_id = static_cast<int>(c) + 1;
+            set.lead = res.cs[c].variables.front();
+            set.variables = res.cs[c].variables;
+            std::sort(set.variables.begin(), set.variables.end());
+            set.b = Eigen::VectorXd::Zero(p);
+            set.V = 0;
+            for (int j = 0; j < p; ++j) {
+                if (design.xtx()(j) == 0) continue;
+                const double unit = in.col_sd(j) / trait_sd(t);
+                set.b(j) = f.alpha(l, j) * f.mu(l, j) * unit;
+                set.V += f.alpha(l, j) * f.mu2(l, j) * unit * unit;
+            }
+            set.lbf = f.lbf(l);
+            if (!set.b.allFinite() || !std::isfinite(set.V) || !(set.V > 0) || !std::isfinite(set.lbf)) return false;
+            out.sets[t].push_back(std::move(set));
+        }
+    }
+    const auto by_lbf = [](const std::vector<SusieSet>& sets) {
+        std::vector<int> order(sets.size());
+        for (size_t i = 0; i < order.size(); ++i) order[i] = static_cast<int>(i);
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return sets[a].lbf > sets[b].lbf; });
+        return order;
+    };
+    std::vector<int> partner(out.sets[0].size(), -1);
+    std::vector<char> taken(out.sets[1].size(), 0);
+    for (int i : by_lbf(out.sets[0])) {
+        for (size_t j = 0; j < out.sets[1].size(); ++j)
+            if (!taken[j] && share_variant(out.sets[0][i].variables, out.sets[1][j].variables) &&
+                (partner[i] < 0 || out.sets[1][j].lbf > out.sets[1][partner[i]].lbf))
+                partner[i] = static_cast<int>(j);
+        if (partner[i] >= 0) taken[partner[i]] = 1;
+    }
+    struct Slot { Eigen::MatrixXd b; double V, lbf; };
+    std::vector<Slot> slots;
+    for (size_t i = 0; i < out.sets[0].size(); ++i) {
+        const SusieSet& first = out.sets[0][i];
+        Slot slot{Eigen::MatrixXd::Zero(p, 2), first.V, first.lbf};
+        slot.b.col(0) = first.b;
+        if (partner[i] >= 0) {
+            const SusieSet& second = out.sets[1][partner[i]];
+            slot.b.col(1) = second.b;
+            slot.V = std::max(slot.V, second.V);
+            slot.lbf += second.lbf;
+        }
+        slots.push_back(std::move(slot));
+    }
+    for (size_t j = 0; j < out.sets[1].size(); ++j) {
+        if (taken[j]) continue;
+        Slot slot{Eigen::MatrixXd::Zero(p, 2), out.sets[1][j].V, out.sets[1][j].lbf};
+        slot.b.col(1) = out.sets[1][j].b;
+        slots.push_back(std::move(slot));
+    }
+    std::stable_sort(slots.begin(), slots.end(), [](const Slot& a, const Slot& b) { return a.lbf > b.lbf; });
+    out.n_dropped = std::max(0, static_cast<int>(slots.size()) - L);
+    if (out.n_dropped) slots.resize(L);
+    for (auto& slot : slots) {
+        out.b.push_back(std::move(slot.b));
+        out.V.push_back(slot.V);
+    }
+    return true;
+}
+
+std::string number_or_na(double value, bool present) {
+    if (!present) return "NA";
+    char buffer[40];
+    std::snprintf(buffer, sizeof(buffer), "%.12g", value);
+    return buffer;
+}
+
 } // namespace
 
-std::vector<Pattern> read_prior(const std::string& path) {
+std::vector<Pattern> read_prior(const std::string& path, double p1, double p2, double p12) {
     std::vector<Pattern> patterns;
-    if (path.empty()) {
+    if (path.empty() || path == "canonical") {
         const double weight = 1.0/7.0;
         patterns.push_back(covariance_pattern("trait1_only", weight, 1, 0, 0));
         patterns.push_back(covariance_pattern("trait2_only", weight, 0, 0, 1));
         const char* names[] = {"shared_r0", "shared_r0.25", "shared_r0.5", "shared_r0.75", "shared_r1"};
         for (int k = 0; k < 5; ++k)
             patterns.push_back(covariance_pattern(names[k], weight, 1, 0.25*k, 1));
+        return patterns;
+    }
+    if (path == "coloc") {
+        const double total = p1 + p2 + p12;
+        if (!(p1 > 0 && p2 > 0 && p12 > 0) || !std::isfinite(total))
+            error("mvSuSiE coloc prior requires positive finite p1, p2 and p12");
+        patterns.push_back(covariance_pattern("trait1_only", p1/total, 1, 0, 0));
+        patterns.push_back(covariance_pattern("trait2_only", p2/total, 0, 0, 1));
+        const double small[] = {1e-4, 1e-3, 1e-2, 1e-1, 1};
+        for (int e = -4; e <= 4; ++e)
+            patterns.push_back(covariance_pattern("shared_ratio1e" + std::to_string(e), p12/total/9.0,
+                                                  e > 0 ? small[4-e] : 1, 0, e < 0 ? small[4+e] : 1));
         return patterns;
     }
 
@@ -153,8 +285,11 @@ void RegionOutputs::close(const std::string& prefix) {
 void run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eigen::MatrixXd& xty,
                 const genotype_chunk& genotypes, const std::vector<std::vector<slr_sumstat_t>>& marginal,
                 const std::string (&traits)[2], const std::string& region, const RegionOutputs& outputs,
-                const std::vector<Pattern>& patterns, const FitOptions& options,
-                double coverage, double purity, double residual_corr) {
+                const std::vector<Pattern>& patterns, const FitOptions& options, const RegionOptions& region_options,
+                const SusieFits& susie_fits) {
+    const double coverage = region_options.coverage, purity = region_options.purity;
+    const double pip_min_lbf = region_options.pip_min_lbf;
+    double residual_corr = region_options.residual_corr;
     const int n = design.n();
     std::vector<int32_t> usable;
     for (int j = 0; j < design.p(); ++j)
@@ -175,15 +310,77 @@ void run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eige
     if (std::isnan(residual_corr)) residual_corr = y_std.col(0).dot(y_std.col(1))/(n-1.0);
     if (!std::isfinite(residual_corr) || 1 - std::abs(residual_corr) <= 8*std::numeric_limits<double>::epsilon())
         error("Singular mvSuSiE residual covariance (correlation %.12g); check the paired adjusted traits or residual correlation", residual_corr);
+    const Eigen::Vector2d& residual_var = region_options.residual_var;
+    if (!residual_var.allFinite() || residual_var.minCoeff() <= 0)
+        error("mvSuSiE residual variances must be positive and finite");
     FitOptions fit_options = options;
     fit_options.L = L;
-    fit_options.residual_covariance << 1, residual_corr, residual_corr, 1;
+    const double residual_cov = residual_corr * std::sqrt(residual_var(0)) * std::sqrt(residual_var(1));
+    fit_options.residual_covariance << residual_var(0), residual_cov, residual_cov, residual_var(1);
     std::vector<Pattern> fitted_patterns;
     for (const auto& pattern : patterns)
         if (pattern.weight > 0) fitted_patterns.push_back(pattern);
-    notice("Running mvSuSiE for %s and %s: %d samples, %d variants, %d prior patterns, residual correlation %.6g",
-           traits[0].c_str(), traits[1].c_str(), n, p, static_cast<int>(fitted_patterns.size()), residual_corr);
-    const Result fit_result = fit(design, y_std, xty_std, fitted_patterns, fit_options);
+    // Fit with the largest prior variance at 1, so that the start value, the
+    // tolerance and the cut-off of the signal scale do not depend on the units
+    // of a custom prior. One common factor keeps the patterns' relative sizes.
+    double prior_unit = 0;
+    for (const auto& pattern : fitted_patterns) prior_unit = std::max(prior_unit, pattern.covariance.diagonal().maxCoeff());
+    if (!std::isfinite(prior_unit) || prior_unit < 1e-300)
+        error("mvSuSiE prior: the largest prior variance (%g) must be finite and at least 1e-300", prior_unit);
+    for (auto& pattern : fitted_patterns) pattern.covariance /= prior_unit;
+    notice("Running mvSuSiE for %s and %s: %d samples, %d variants, %d prior patterns; residual covariance of the standardized traits %s variances %.6g and %.6g, correlation %.6g",
+           traits[0].c_str(), traits[1].c_str(), n, p, static_cast<int>(fitted_patterns.size()),
+           fit_options.estimate_residual ? "estimated each sweep, starting from" : "fixed at",
+           residual_var(0), residual_var(1), residual_corr);
+    // Starts. init_V is the second moment of the SuSiE effect on the standardized
+    // scale; the fitted patterns have their largest variance at 1, so it needs no
+    // conversion and the start does not depend on the units of a custom prior.
+    const std::string& start_mode = region_options.start;
+    std::string start_status = start_mode == "default" ? "default_only" : "ok";
+    SusieStart susie_start;
+    const bool have_susie = build_susie_start(susie_fits, design, trait_sd, L, susie_start);
+    Result fits[2]; // default start, SuSiE start
+    bool fitted[2] = {false, false};
+    if (start_mode != "default") {
+        if (!have_susie) {
+            start_status = "susie_unavailable";
+            warning("mvSuSiE %s: the independent SuSiE fits cannot be used for the second start (%s); using the default start",
+                    region.c_str(), start_status.c_str());
+        } else if (susie_start.b.empty()) {
+            start_status = "no_susie_cs";
+            notice("mvSuSiE %s: neither trait has a SuSiE credible set; using the default start only", region.c_str());
+        } else {
+            if (susie_start.n_dropped)
+                warning("mvSuSiE %s: the SuSiE start has more signals than --susie-L; the %d with the smallest log BF are dropped",
+                        region.c_str(), susie_start.n_dropped);
+            FitOptions warm = fit_options;
+            warm.init_b = susie_start.b;
+            warm.init_V = Eigen::Map<const Eigen::VectorXd>(susie_start.V.data(), susie_start.V.size());
+            warm.soft_fail = true;
+            fits[1] = fit(design, y_std, xty_std, fitted_patterns, warm);
+            fitted[1] = fits[1].failure.empty();
+            if (!fitted[1]) {
+                start_status = "susie_start_failed";
+                warning("mvSuSiE %s: the fit from the SuSiE start failed (%s); using the default start",
+                        region.c_str(), fits[1].failure.c_str());
+            }
+        }
+    }
+    if (start_mode != "susie" || !fitted[1]) {
+        fits[0] = fit(design, y_std, xty_std, fitted_patterns, fit_options);
+        fitted[0] = true;
+    }
+    const double start_elbo[2] = {fitted[0] ? fits[0].location.elbo.back() : 0.0,
+                                  fitted[1] ? fits[1].location.elbo.back() : 0.0};
+    // The reported ELBO of each fit bounds the same marginal likelihood (with an
+    // estimated residual covariance, at each fit's own estimate).
+    const bool use_susie_start = fitted[1] && (!fitted[0] || start_elbo[1] > start_elbo[0] + options.tol);
+    if (fitted[0] && fitted[1])
+        notice("mvSuSiE %s: ELBO %.6f from the default start, %.6f from the SuSiE start (%d signals from %d and %d credible sets); reporting the %s start",
+               region.c_str(), start_elbo[0], start_elbo[1], static_cast<int>(susie_start.b.size()),
+               static_cast<int>(susie_start.sets[0].size()), static_cast<int>(susie_start.sets[1].size()),
+               use_susie_start ? "SuSiE" : "default");
+    const Result& fit_result = fits[use_susie_start];
     const auto& loc = fit_result.location;
     if (!loc.converged)
         warning("mvSuSiE %s reached the iteration limit (%d); posterior summaries are from the last iterate", region.c_str(), loc.niter);
@@ -202,30 +399,83 @@ void run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eige
     std::vector<susie::CsDiagnostic> diagnostics;
     const auto sets = susie::susie_get_cs(cs_location, design, coverage, purity, usable, diagnostics);
     const std::string keys = traits[0] + "\t" + traits[1] + "\t" + region;
-    Eigen::VectorXd active_mass = Eigen::VectorXd::Zero(L);
+    const Eigen::Matrix2d& fitted_residual = fit_result.residual_covariance;
+    const double fitted_corr = fitted_residual(0,1) / (std::sqrt(fitted_residual(0,0)) * std::sqrt(fitted_residual(1,1)));
+    // SNP-level summaries leave out diffuse leftover signals: pip_scale is zero
+    // for a signal with neither a credible set nor component lbf >= pip_min_lbf.
+    Eigen::VectorXd pip_scale = loc.V;
+    int n_active = 0, n_in_pip = 0;
+    const std::string start_columns =
+        std::string(use_susie_start ? "susie" : "default") + "\t" + start_status + "\t" +
+        number_or_na(start_elbo[0], fitted[0]) + "\t" + number_or_na(start_elbo[1], fitted[1]) + "\t" +
+        number_or_na(start_elbo[1] - start_elbo[0], fitted[0] && fitted[1]) + "\t" +
+        (have_susie ? std::to_string(susie_start.sets[0].size()) + "\t" + std::to_string(susie_start.sets[1].size())
+                    : std::string("NA\tNA"));
+    // SuSiE credible sets linked to a joint signal: sharing a variant with its
+    // credible set (its lead variant when it has none), or with lead variants at
+    // |r| >= purity. '.' = none.
+    std::vector<const susie::CredibleSet*> joint_set(L, nullptr);
+    for (const auto& cs : sets) joint_set[cs.effect_index] = &cs;
+    const auto linked_sets = [&](int l, int t, std::vector<const SusieSet*>& linked) {
+        const int32_t lead = usable[diagnostics[l].lead_variant];
+        std::vector<int32_t> members{lead};
+        if (joint_set[l]) {
+            members.clear();
+            for (int i : joint_set[l]->variables) members.push_back(usable[i]);
+            std::sort(members.begin(), members.end());
+        }
+        std::string ids;
+        for (const SusieSet& set : susie_start.sets[t]) {
+            bool hit = share_variant(members, set.variables);
+            if (!hit) {
+                const double r = design.X().col(lead).dot(design.X().col(set.lead)) /
+                                 std::sqrt(design.xtx()(lead) * design.xtx()(set.lead));
+                hit = std::abs(r) >= purity;
+            }
+            if (!hit) continue;
+            linked.push_back(&set);
+            ids += (ids.empty() ? "" : ",") + std::to_string(set.cs_id);
+        }
+        return ids.empty() ? std::string(".") : ids;
+    };
     for (int l = 0; l < L; ++l) {
         const auto& cs = diagnostics[l];
         const bool active = cs.lead_variant >= 0;
-        hprintf(outputs.signals, "%s\t%d\t%s\t%d\t%d\t%d\t%d\t%.12g\t%.12g\t%.12g\t%.12g",
+        const bool in_pip = active && (pip_min_lbf <= 0 || !std::strcmp(cs.status, "reported") ||
+                                       !std::strcmp(cs.status, "duplicate") || loc.lbf(l) >= pip_min_lbf);
+        if (!in_pip) pip_scale(l) = 0;
+        n_active += active;
+        n_in_pip += in_pip;
+        hprintf(outputs.signals, "%s\t%d\t%s\t%d\t%d\t%d\t%d\t%.12g\t%s\t%s\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%d",
                 keys.c_str(), l+1, cs.status, n, p, loc.niter, static_cast<int>(loc.converged),
-                loc.elbo.back(), residual_corr, loc.V(l), loc.lbf(l));
+                loc.elbo.back(), start_columns.c_str(), region_options.residual_mode.c_str(), fitted_residual(0,0), fitted_residual(1,1),
+                fitted_corr, loc.V(l) / prior_unit, loc.lbf(l), static_cast<int>(in_pip));
         if (active) {
             std::array<double,4> mass{};
             for (int k = 0; k < static_cast<int>(fitted_patterns.size()); ++k)
                 mass[activity_class(fitted_patterns[k])] += fit_result.pattern_prob(l,k);
-            active_mass(l) = mass[1] + mass[2] + mass[3];
             for (double q : mass) hprintf(outputs.signals, "\t%.12g", q);
             hprintf(outputs.signals, "\t%.12g\t%.12g\t%.12g\t%.12g\t%s\t%.12g\t%d\t%.12g\t%.12g",
-                    fit_result.lfsr(l,0), fit_result.lfsr(l,1), fit_result.outcome_lbf(l,0), fit_result.outcome_lbf(l,1),
+                    fit_result.lfsr(l,0), fit_result.lfsr(l,1), fit_result.lbf_trait(l,0), fit_result.lbf_trait(l,1),
                     genotypes.v_cpra[usable[cs.lead_variant]].to_string().c_str(),
                     cs_location.alpha(l,cs.lead_variant), cs.candidate_size, cs.coverage, cs.purity);
             if (cs.duplicate_of >= 0) hprintf(outputs.signals, "\t%d", cs.duplicate_of+1);
             else hprintf(outputs.signals, "\tNA");
+            if (have_susie) {
+                std::vector<const SusieSet*> linked[2];
+                const std::string ids1 = linked_sets(l, 0, linked[0]), ids2 = linked_sets(l, 1, linked[1]);
+                bool disjoint = !linked[0].empty() && !linked[1].empty();
+                for (const SusieSet* a : linked[0])
+                    for (const SusieSet* b : linked[1]) disjoint = disjoint && !share_variant(a->variables, b->variables);
+                hprintf(outputs.signals, "\t%s\t%s\t%d", ids1.c_str(), ids2.c_str(), static_cast<int>(disjoint));
+            } else {
+                hprintf(outputs.signals, "\tNA\tNA\tNA");
+            }
             int k = 0;
             for (const auto& pattern : patterns)
                 hprintf(outputs.signals, "\t%.12g", pattern.weight > 0 ? fit_result.pattern_prob(l,k++) : 0.0);
         } else {
-            for (size_t col = 0; col < 14 + patterns.size(); ++col) hprintf(outputs.signals, "\tNA");
+            for (size_t col = 0; col < 17 + patterns.size(); ++col) hprintf(outputs.signals, "\tNA");
         }
         hprintf(outputs.signals, "\n");
     }
@@ -238,34 +488,49 @@ void run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eige
             if (!membership[j].empty()) membership[j] += ',';
             membership[j] += std::to_string(l+1);
             const Eigen::Vector2d scale = trait_sd / design.col_scale()(j);
-            hprintf(outputs.sets, "%s\t%d\t%s\t%.12g\t%d\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g",
+            hprintf(outputs.sets, "%s\t%d\t%s\t%.12g\t%d\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g",
                     keys.c_str(), l+1, genotypes.v_cpra[j].to_string().c_str(), loc.alpha(l,j),
                     static_cast<int>(cs.variables.size()), cs.coverage, cs.purity,
                     fit_result.mean[0](l,j)*scale(0), fit_result.sd[0](l,j)*scale(0),
-                    fit_result.mean[1](l,j)*scale(1), fit_result.sd[1](l,j)*scale(1));
+                    fit_result.mean[1](l,j)*scale(1), fit_result.sd[1](l,j)*scale(1),
+                    fit_result.clfsr[0](l,j), fit_result.clfsr[1](l,j));
             write_variant_stats(outputs.sets, genotypes, marginal[j], j, n);
         }
     }
-    const Eigen::VectorXd pip1 = susie::reported_pip(fit_result.trait_alpha[0], loc.V);
-    const Eigen::VectorXd pip2 = susie::reported_pip(fit_result.trait_alpha[1], loc.V);
+    const Eigen::VectorXd pip1 = susie::reported_pip(fit_result.trait_alpha[0], pip_scale);
+    const Eigen::VectorXd pip2 = susie::reported_pip(fit_result.trait_alpha[1], pip_scale);
+    const Eigen::VectorXd pip_any = susie::reported_pip(fit_result.active, pip_scale);
     for (int j : usable) {
         const std::string variant = genotypes.v_cpra[j].to_string();
-        const Eigen::VectorXd prob = active_mass.cwiseProduct(loc.alpha.col(j));
+        Eigen::VectorXd prob = fit_result.active.col(j);
+        for (int l = 0; l < L; ++l)
+            if (pip_scale(l) == 0) prob(l) = 0;
         const Eigen::Vector2d scale = trait_sd / design.col_scale()(j);
-        const double both = std::max(0.0, std::min(std::min(pip1(j), pip2(j)), pip1(j) + pip2(j) - loc.pip(j)));
-        hprintf(outputs.snps, "%s\t%s\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%s",
-                keys.c_str(), variant.c_str(), loc.pip(j), pip1(j), pip2(j), both,
+        const double both = std::max(0.0, std::min(std::min(pip1(j), pip2(j)), pip1(j) + pip2(j) - pip_any(j)));
+        // mvsusieR's per-variant lfsr, over the signals counted in the PIPs
+        Eigen::Vector2d sign_known = Eigen::Vector2d::Zero();
+        for (int l = 0; l < L; ++l)
+            if (pip_scale(l) > 0)
+                for (int t = 0; t < 2; ++t)
+                    sign_known(t) = std::max(sign_known(t), fit_result.assignment(l,j) * (1.0 - fit_result.clfsr[t](l,j)));
+        hprintf(outputs.snps, "%s\t%s\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%s",
+                keys.c_str(), variant.c_str(), pip_any(j), pip1(j), pip2(j), both, loc.pip(j),
+                std::max(1e-20, 1.0 - sign_known(0)), std::max(1e-20, 1.0 - sign_known(1)),
                 prob.dot(fit_result.mean[0].col(j))*scale(0), prob.dot(fit_result.mean[1].col(j))*scale(1),
                 membership[j].empty() ? "NA" : membership[j].c_str());
         write_variant_stats(outputs.snps, genotypes, marginal[j], j, n);
         if (outputs.lbf) {
-            hprintf(outputs.lbf, "%s\t%s\t%.12g", keys.c_str(), variant.c_str(), loc.pip(j));
+            hprintf(outputs.lbf, "%s\t%s\t%.12g", keys.c_str(), variant.c_str(), pip_any(j));
             for (int l = 0; l < L; ++l) hprintf(outputs.lbf, "\t%.12g", loc.lbf_variable(l,j));
             hprintf(outputs.lbf, "\n");
         }
     }
-    notice("mvSuSiE %s: %d candidate signals, %d reported credible sets, %d iterations",
-           region.c_str(), L, static_cast<int>(sets.size()), loc.niter);
+    notice("mvSuSiE %s: %d candidate signals, %d reported credible sets, %d iterations; residual variances %.6g and %.6g, correlation %.6g (%s)",
+           region.c_str(), L, static_cast<int>(sets.size()), loc.niter, fitted_residual(0,0), fitted_residual(1,1),
+           fitted_corr, region_options.residual_mode.c_str());
+    if (pip_min_lbf > 0)
+        notice("mvSuSiE %s: SNP-level PIPs and mean effects use %d of %d active signals (those with a credible set or component lbf >= %g); pip_any_all uses all",
+               region.c_str(), n_in_pip, n_active, pip_min_lbf);
 }
 
 } // namespace mvsusie

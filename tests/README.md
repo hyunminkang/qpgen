@@ -38,9 +38,11 @@ test. The change that fixes a defect removes its id from the list (one line).
 | File | What it checks | R packages for `--reference` |
 |---|---|---|
 | `output_open.py` | every command fails cleanly on an unwritable output file | none |
-| `fmmr_overlap.R` | FinemappingMR end to end: scores, slope, ELBO, sets, LBF, counts, variance summaries | matrixStats + finemappingMR checkout |
-| `fmmr_start.R` | FinemappingMR start-up on null fixtures known to defeat the cold start; the warning when the two default starts disagree (pleiotropy null PL) | none |
-| `mvsusie.R` | mvSuSiE end to end; package-free R reference (`testlib/mvsusie_ref.R`); p > n (matrix-free) fixture | mvsusieR 0.0.3.0518 (exact) or >= 0.3 (credible sets and signal LBF) |
+| `fmmr_overlap.R` | FinemappingMR end to end: scores, slope, ELBO, sets, LBF, counts, variance summaries, `--fmmr-se` and `se_type`, descriptive columns and flags | matrixStats + finemappingMR checkout |
+| `fmmr_residual.R` | FinemappingMR with `--fmmr-residual estimate`: package-free R reference (`testlib/fmmr_ref.R`), secondary exposure signal found behind a strong lead, forced conservative SE, monotone ELBO, positive-definiteness guard, option checks | none |
+| `fmmr_start.R` | FinemappingMR start-up on null fixtures known to defeat the cold start; `fit_status` `starts_disagree` and `--fmmr-keep-disagree` when the two default starts disagree (pleiotropy null PL); `wald_ratio`, `max_abs_ld_direct_exposure_cs`, `n_cs_variants_shared` and `flags` | none |
+| `mvsusie.R` | mvSuSiE end to end; package-free R reference (`testlib/mvsusie_ref.R`) for the published model (`--mvsusie-residual total --mvsusie-pip-min-lbf 0 --mvsusie-start default`), the defaults (estimated residual covariance, PIP filter), fixed residual values, `--mvsusie-prior coloc`, the second start (`--mvsusie-start`), `lbf_trait*` and the lfsr columns; p > n (matrix-free) fixture; option checks | mvsusieR 0.0.3.0518 (exact, published model) or >= 0.3 (credible sets, signal LBF, estimated residual covariance) |
+| `mvsusie_scenarios.R` | mvSuSiE fixed-seed scenarios: two causal variants in LD merged by the default start and separated by the SuSiE start (a), shared control (b), secondary signal found with the estimated residual covariance and lost with `total` (c), custom prior in other units (d), null region with leftover signals out of `pip_any` (e) | none |
 | `susie_coloc.R` | SuSiE scale invariance (T1), monotone ELBO (T2), fixed residual variance and the per-effect file (T3), coloc formulas for susie / mixed / abf rows (T4), LBF width and schema (T5), LOCO projection (T6), coloc options (T7), single-trait `region-assoc --susie` invariance (R1) | susieR >= 0.16 (ELBO, sweep count, sigma2, credible sets, PIP, LBF, per-effect file; also with `--susie-residual total`), coloc (`coloc.abf`, `coloc.bf_bf`) |
 
 `testlib/fixture.R` is the shared library (source it before `setwd()`):

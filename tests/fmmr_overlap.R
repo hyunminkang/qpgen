@@ -99,7 +99,7 @@ variance_cols <- c(variance_summaries, paste0(variance_summaries, "_ci95_low"),
 
 report_cols <- c("mr_slope", "corrected_se", "ci95_low", "ci95_high")
 
-check_fit <- function(prefix, exposure, min_z = 0) {
+check_fit <- function(prefix, exposure, min_z = 0, se_type = "standard", keep_disagree = FALSE) {
     locus <- read_out(prefix, exposure = exposure)
     variants <- read_out(prefix, ".snp", exposure)
     members <- read_out(prefix, ".cs", exposure)
@@ -109,8 +109,29 @@ check_fit <- function(prefix, exposure, min_z = 0) {
     # decomposition are NA unless it is 'converged'; the raw fit columns always hold numbers.
     exposure_v <- effects$prior_variance[effects$signal_type == "exposure_effect"]
     lead <- which.max(abs(variants$z_x))
+    flags <- strsplit(as.character(locus$flags), ",", fixed = TRUE)[[1]]
+    # Both starts converged, more than sqrt(gamma_total_var) apart.
+    disagree <- locus$converged == 1 && isTRUE(locus$converged_alt == 1) &&
+                abs(locus$gamma - locus$gamma_alt) > sqrt(locus$gamma_total_var)
     status <- if (all(exposure_v == 0)) "no_exposure_signal" else if (!locus$converged) "max_iter"
-              else if (abs(variants$z_x[lead]) < min_z) "weak_exposure" else "converged"
+              else if (abs(variants$z_x[lead]) < min_z) "weak_exposure"
+              else if (disagree && !keep_disagree) "starts_disagree" else "converged"
+    conservative <- locus$se_type == "conservative"
+    # Descriptive columns, recomputed from the SNP and credible-set tables and the LD of
+    # the adjusted genotypes.
+    in_b <- which(!is.na(variants$exposure_cs_ids)); in_a <- which(!is.na(variants$direct_outcome_cs_ids))
+    max_ld <- if (length(in_b) && length(in_a)) max(abs(R[in_a, in_b])) else NA
+    wald <- variants$z_y[lead] / variants$z_x[lead]
+    expected_flags <- c(if (locus$n_cs_b <= 1) "single_instrument", if (isTRUE(max_ld >= 0.9)) "direct_near_exposure",
+                        if (abs(variants$z_y[lead]) > abs(variants$z_x[lead])) "outcome_stronger",
+                        if (disagree) "starts_disagree")
+    stopifnot(locus$se_type == se_type, locus$residual_mode == "total", locus$resid_var_x == 1, locus$resid_var_y == 1,
+              locus$resid_corr == locus$rho, locus$n_cs_variants_shared == length(intersect(in_a, in_b)),
+              if (is.na(max_ld)) is.na(locus$max_abs_ld_direct_exposure_cs)
+              else if (nrow(variants) == nrow(R)) abs(locus$max_abs_ld_direct_exposure_cs - max_ld) < 1e-8 else TRUE,
+              close_enough(locus$wald_ratio, wald),
+              close_enough(locus$wald_ratio_se, sqrt(1 - 2 * locus$rho * wald + wald^2) / abs(variants$z_x[lead])),
+              identical(sort(flags[!is.na(flags)]), sort(as.character(expected_flags))))
     stopifnot(all(variance_cols %in% names(locus)), locus$fit_status == status,
               all(is.finite(unlist(locus[c("gamma", "gamma_var", "gamma_total_var",
                                            "gamma_total_var_conservative", "elbo_shifted")]))),
@@ -125,14 +146,18 @@ check_fit <- function(prefix, exposure, min_z = 0) {
                   locus$prob_direct_gt_mediated >= 0, locus$prob_direct_gt_mediated <= 1,
                   locus$direct_pathway_share_ci95_low >= 0, locus$direct_pathway_share_ci95_high <= 1,
                   locus$mr_slope == locus$gamma,
-                  close_enough(locus$corrected_se, sqrt(locus$gamma_total_var)),
+                  close_enough(locus$corrected_se, sqrt(if (conservative) locus$gamma_total_var_conservative
+                                                        else locus$gamma_total_var)),
                   close_enough(locus$ci95_low, locus$gamma - 1.96 * locus$corrected_se),
                   close_enough(locus$ci95_high, locus$gamma + 1.96 * locus$corrected_se))
     } else stopifnot(all(is.na(locus[c(report_cols, variance_cols)])))
     stopifnot(close_enough(variants$exposure_effect, variants$mean_b),
               close_enough(variants$direct_outcome_effect, variants$mean_a),
-              close_enough(variants$mediated_outcome_effect, locus$gamma * variants$mean_b),
-              close_enough(variants$total_outcome_effect, variants$mean_a + locus$gamma * variants$mean_b),
+              # the two effects that use the slope are NA unless fit_status is converged
+              if (locus$fit_status == "converged")
+                  close_enough(variants$mediated_outcome_effect, locus$gamma * variants$mean_b) &&
+                  close_enough(variants$total_outcome_effect, variants$mean_a + locus$gamma * variants$mean_b)
+              else all(is.na(variants$mediated_outcome_effect), is.na(variants$total_outcome_effect)),
               close_enough(variants$exposure_effect_pip, variants$pip_b),
               close_enough(variants$direct_outcome_effect_pip, variants$pip_a),
               all(members$effect == members$signal_id), all(members$alpha == members$variant_prob_given_signal))
@@ -209,7 +234,9 @@ stopifnot(nrow(dup) > 0,
 
 # Default options (two starts, slope criteria, exposure-strength gate) on the same data.
 run("default", "--output-lbf", legacy = FALSE)
-for (exposure in c("X", "Y")) check_fit("default", exposure, min_z = 6)
+# rho is 0.61 here, so the automatic rule takes the conservative variance.
+stopifnot(abs(rho) >= 0.5)
+for (exposure in c("X", "Y")) check_fit("default", exposure, min_z = 6, se_type = "conservative")
 dflt <- read_out("default", exposure = NULL)
 stopifnot(all(dflt$start %in% c("ratio", "zero")), all(dflt$start_converged == 1), all(dflt$niter_start >= 1),
           all(is.finite(dflt$gamma_alt)), all(is.finite(dflt$elbo_alt)), all(dflt$converged_alt %in% 0:1),
@@ -228,8 +255,43 @@ for (i in 1:2) {
               dflt$converged_alt[i] == single[[other]]$converged[i],
               if (used == "zero") dflt$elbo_shifted[i] > dflt$elbo_alt[i] + 1e-6 else TRUE)
 }
-cat(sprintf("default start, exposure %s: start %s, gamma %.6f (other start %.6f), status %s, %d sweeps\n",
-            dflt$exposure, dflt$start, dflt$gamma, dflt$gamma_alt, dflt$fit_status, dflt$niter), sep = "")
+cat(sprintf("default start, exposure %s: start %s, gamma %.6f (other start %.6f), status %s, %d sweeps, flags %s\n",
+            dflt$exposure, dflt$start, dflt$gamma, dflt$gamma_alt, dflt$fit_status, dflt$niter, dflt$flags), sep = "")
+
+# Headline SE: the same fit with each --fmmr-se value differs only in se_type, SE and
+# interval. The automatic rule switches on |rho| >= 0.5 (--fmmr-rho sets rho).
+se_cols <- c("corrected_se", "ci95_low", "ci95_high", "se_type")
+se_run <- function(prefix, extra) {
+    run(prefix, c("--fmmr-direction", "forward", "--output-lbf", extra), legacy = FALSE)
+    read_out(prefix)
+}
+se_std <- se_run("se_standard", c("--fmmr-se", "standard"))
+se_con <- se_run("se_conservative", c("--fmmr-se", "conservative"))
+check_fit("se_standard", "X", min_z = 6)
+check_fit("se_conservative", "X", min_z = 6, se_type = "conservative")
+other <- setdiff(names(dflt), se_cols)
+chr_flags <- function(d) { d$flags <- as.character(d$flags); d } # an all-NA column reads as logical
+stopifnot(identical(chr_flags(se_con), chr_flags(read_out("default"))), identical(se_std[other], se_con[other]),
+          se_std$fit_status == "converged", se_std$corrected_se < se_con$corrected_se,
+          abs(se_con$gamma_total_var_conservative / se_con$gamma_total_var - 1) > 0.05)
+for (case in list(list("0.49", "standard"), list("0.5", "conservative"), list("-0.3", "standard"),
+                  list("-0.6", "conservative"))) {
+    prefix <- paste0("se_auto_", case[[1]])
+    stopifnot(se_run(prefix, c("--fmmr-rho", case[[1]]))$se_type == case[[2]],
+              any(grepl("conservative variance", readLines(paste0(prefix, ".log")))) ==
+                  (case[[2]] == "conservative" && read_out(prefix)$fit_status == "converged"))
+}
+
+# The reverse fit (exposure Y) of this forward effect: the two starts converge at
+# different slopes, so the slope is NA unless --fmmr-keep-disagree.
+reverse_default <- dflt[dflt$exposure == "Y", ]
+stopifnot(reverse_default$fit_status == "starts_disagree", grepl("starts_disagree", reverse_default$flags),
+          dflt$fit_status[dflt$exposure == "X"] == "converged")
+run("keep_disagree", c("--fmmr-keep-disagree", "--output-lbf"), legacy = FALSE)
+for (exposure in c("X", "Y")) check_fit("keep_disagree", exposure, min_z = 6, se_type = "conservative", keep_disagree = TRUE)
+kept <- read_out("keep_disagree", exposure = "Y")
+stopifnot(kept$fit_status == "converged", kept$mr_slope == kept$gamma, kept$gamma == reverse_default$gamma,
+          identical(kept$flags, reverse_default$flags))
 
 # Reference comparisons for convergence at a specific sweep and for the final fit.
 run("sweep", c("--fmmr-max-iter", "3"))
@@ -489,7 +551,8 @@ run("bad", c("--fmmr-rho", "1"), ok=FALSE)
 run("bad_direction", c("--fmmr-direction", "invalid"), ok=FALSE)
 # A bad value of an FMMR option stops the run before any output file is opened, and
 # the message names the option.
-for (bad in list(c("--fmmr-start", "susie"), c("--fmmr-gamma-tol", "-1"), c("--fmmr-min-exposure-z", "-1"))) {
+for (bad in list(c("--fmmr-start", "susie"), c("--fmmr-gamma-tol", "-1"), c("--fmmr-min-exposure-z", "-1"),
+                 c("--fmmr-se", "robust"), c("--fmmr-residual", "susie"), c("--fmmr-rho", "''"))) {
     prefix <- paste0("bad", gsub("-", "_", bad[1]))
     run(prefix, bad, ok=FALSE, legacy=FALSE)
     stopifnot(any(grepl(bad[1], readLines(paste0(prefix, ".log")), fixed = TRUE)),
@@ -498,8 +561,9 @@ for (bad in list(c("--fmmr-start", "susie"), c("--fmmr-gamma-tol", "-1"), c("--f
 # FMMR options without --fmmr are reported and ignored.
 run_twotraits(exe, "no_fmmr", c("--pgen", "sim.bed", "--psam", "sim.psam", "--pivar", "idx.gz", "--pheno", "pheno",
                                 "--cov", "cov", "--region", "1:1-5", "--trait1", "X", "--trait2", "Y",
-                                "--fmmr-start", "ratio", "--fmmr-max-iter", "5"))
-stopifnot(any(grepl("--fmmr-start, --fmmr-max-iter given without --fmmr", readLines("no_fmmr.log"), fixed = TRUE)),
+                                "--fmmr-start", "ratio", "--fmmr-max-iter", "5", "--fmmr-keep-disagree",
+                                "--fmmr-se", "standard", "--fmmr-residual", "estimate"))
+stopifnot(any(grepl("--fmmr-start, --fmmr-max-iter, --fmmr-keep-disagree, --fmmr-se, --fmmr-residual given without --fmmr", readLines("no_fmmr.log"), fixed = TRUE)),
           !file.exists("no_fmmr.fmmr.tsv.gz"))
 table_out(data.frame(FID=0, IID=iid, X=x, Y=x), "duplicate")
 run("collinear", pheno="duplicate", ok=FALSE)

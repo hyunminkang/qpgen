@@ -2,9 +2,14 @@
 # No package needed. Mirrors the binary: EM prior scale per signal, null check from
 # sweep 11, pruned signals stay at V = 0, convergence on the published (pre-EM)
 # objective, reported ELBO with the EM gain, PIPs over signals with V > 1e-9.
-# Extensions for later milestones (not in the binary yet, so not validated here):
-# warm start (init), residual covariance estimation (est_resid), mixture-weight EM
-# (est_w), non-uniform location prior (loc_w).
+# est_resid = "full" is --mvsusie-residual estimate: Sigma = E[(Y-XB)'(Y-XB)]/n after
+# every sweep, its gain added to the reported ELBO and to the stopping objective.
+# mvs_eligible() and mvs_snp() give the SNP-level summaries of --mvsusie-pip-min-lbf.
+# init is the warm start of mvsusie::fit (init_b, init_V); mvs_susie_start() builds it
+# from the credible sets of the two independent SuSiE fits with the binary's merge rule
+# (--mvsusie-start), and mvs_susie_sets() reads those sets from a '.susie.cs' table.
+# Not in the binary, so not validated: est_resid = "diag", mixture-weight EM (est_w),
+# non-uniform location prior (loc_w).
 
 mvs_canonical <- function() {
     U <- list(trait1_only = diag(c(1, 0)), trait2_only = diag(c(0, 1)))
@@ -80,7 +85,12 @@ mvs_suff <- function(G, Y) {
         }
     }
     m1 <- first / pmax(act, 1e-300)
-    list(lbf = lbf, lbf_variable = lbj, loc = loc, cond = cond, nonnull = loc * act, B = B,
+    # single-trait log BF at the signal's variants (mvsusieR lbf_outcome): no location prior
+    lbf_trait <- sapply(1:2, function(t) {
+        tau <- d * V * sum(exp(logw) * sapply(U, function(u) u[t, t])) / Sigma[t, t]
+        sum(loc * (0.5 * score[, t]^2 / (d * Sigma[t, t]) * tau / (1 + tau) - 0.5 * log1p(tau)))
+    })
+    list(lbf_trait = lbf_trait, clfsr = zero + pmin(neg, pos), lbf = lbf, lbf_variable = lbj, loc = loc, cond = cond, nonnull = loc * act, B = B,
          bxxb = d * Ebb, Vem = if (emr > 0) emq / emr else 0, emr = emr,
          pattern = colSums(loc * cond), lfsr = colSums(loc * (zero + pmin(neg, pos))),
          mean = m1, sd = sqrt(pmax(0, second / pmax(act, 1e-300) - m1^2)), trait_act = trait_act, ll = ll)
@@ -137,34 +147,66 @@ mvs_fit <- function(s, U = mvs_canonical(), w = rep(1 / length(U), length(U)),
             if (done) break
         }
         el0 <- -n * log(2 * pi) - n / 2 * as.numeric(determinant(Sigma)$modulus) - 0.5 * sum(Si * ERR) - sum(KL)
-        elbo <- c(elbo, el0 + gain)
-        ref <- el0 + pruned
-        if (est_resid == "full") Sigma <- ERR / n
-        if (est_resid == "diag") Sigma <- diag(diag(ERR) / n)
+        # The new Sigma maximizes the bound at this posterior; el0 + sgain is the bound at it.
+        sgain <- 0
+        if (est_resid != "none") {
+            Sn <- if (est_resid == "full") ERR / n else diag(diag(ERR) / n)
+            if (is.finite(det(Sn)) && det(Sn) > 1e-12) {
+                sgain <- n / 2 * as.numeric(determinant(Sigma)$modulus - determinant(Sn)$modulus) -
+                    0.5 * sum((solve(Sn) - Si) * ERR)
+                Sigma <- Sn
+            }
+        }
+        elbo <- c(elbo, el0 + gain + sgain)
+        ref <- el0 + pruned + sgain
         if (it > 1 && ref - prev < tol) { conv <- TRUE; break }
         prev <- ref
     }
     live <- which(V > prior_tol)
     alpha <- nonnull <- lbfv <- matrix(0, L, p); pat <- matrix(NA, L, K, dimnames = list(NULL, names(U)))
     lfsr <- matrix(NA, L, 2); mean <- sd <- array(0, c(L, p, 2)); tact <- array(0, c(L, p, 2))
+    lbf_trait <- matrix(NA, L, 2); clfsr <- array(1, c(L, p, 2)); assignment <- matrix(0, L, p)
     for (l in live) {
         r <- S[[l]]
         nonnull[l, ] <- r$nonnull; alpha[l, ] <- r$nonnull / sum(r$nonnull); lbfv[l, ] <- r$lbf_variable
         pat[l, ] <- r$pattern; lfsr[l, ] <- r$lfsr; mean[l, , ] <- r$mean; sd[l, , ] <- r$sd; tact[l, , ] <- r$trait_act
+        lbf_trait[l, ] <- r$lbf_trait; clfsr[l, , ] <- r$clfsr; assignment[l, ] <- r$loc
     }
     lbf[-live] <- 0
-    pip <- function(q) 1 - apply(1 - q[live, , drop = FALSE], 2, prod)
-    pip1 <- pip(tact[, , 1]); pip2 <- pip(tact[, , 2]); pip_any <- pip(nonnull)
-    list(V = V, lbf = lbf, alpha = alpha, nonnull = nonnull, lbf_variable = lbfv, pattern = pat, lfsr = lfsr,
-         mean = mean, sd = sd, elbo = elbo, niter = it, converged = conv, Sigma = Sigma, w = w, B = B,
-         pip_any = pip_any, pip_trait1 = pip1, pip_trait2 = pip2,
+    f <- list(V = V, lbf = lbf, alpha = alpha, nonnull = nonnull, trait_active = tact, lbf_variable = lbfv,
+              pattern = pat, lfsr = lfsr, lbf_trait = lbf_trait, clfsr = clfsr, assignment = assignment, mean = mean, sd = sd, elbo = elbo, niter = it, converged = conv,
+              Sigma = Sigma, ERR = ERR, w = w, B = B)
+    c(f, mvs_snp(f, s))
+}
+
+# SNP-level summaries over the signals in 'keep' (default: all fitted signals).
+mvs_snp <- function(f, s, keep = which(f$V > 1e-9)) {
+    pip <- function(q) 1 - apply(1 - q[keep, , drop = FALSE], 2, prod)
+    pip1 <- pip(f$trait_active[, , 1]); pip2 <- pip(f$trait_active[, , 2]); pip_any <- pip(f$nonnull)
+    list(pip_any = pip_any, pip_trait1 = pip1, pip_trait2 = pip2,
          pip_both = pmax(0, pmin(pmin(pip1, pip2), pip1 + pip2 - pip_any)),
+         # per-variant lfsr as mvsusieR: 1 - max_l Pr(location = j) * (1 - conditional lfsr)
+         snp_lfsr = sapply(1:2, function(t) pmax(1e-20, 1 - apply(
+             rbind(0, (f$assignment * (1 - f$clfsr[, , t]))[keep, , drop = FALSE]), 2, max))),
          # posterior mean effect per ALT allele and trait unit
-         mean_beta = sapply(1:2, function(t) colSums(nonnull * mean[, , t]) * s$trait_sd[t] / s$col_sd))
+         mean_beta = sapply(1:2, function(t)
+             colSums(f$nonnull[keep, , drop = FALSE] * f$mean[keep, , t]) * s$trait_sd[t] / s$col_sd))
+}
+
+# Signals counted in the binary's SNP-level PIPs: those with a pure credible set
+# (also one that duplicates an earlier set) or component lbf >= min_lbf; 0 keeps all.
+mvs_eligible <- function(f, R, min_lbf = 2, coverage = 0.95, min_abs_corr = 0.5) {
+    live <- which(f$V > 1e-9)
+    if (min_lbf <= 0) return(live)
+    sort(union(as.integer(names(.mvs_sets(f, R, coverage, min_abs_corr))), live[f$lbf[live] >= min_lbf]))
 }
 
 # Credible sets as susieR (coverage, then purity on the genotype correlation).
 mvs_cs <- function(f, R, coverage = 0.95, min_abs_corr = 0.5) {
+    out <- .mvs_sets(f, R, coverage, min_abs_corr)
+    out[!duplicated(out)]
+}
+.mvs_sets <- function(f, R, coverage, min_abs_corr) {
     out <- list()
     for (l in which(f$V > 1e-9)) {
         o <- order(f$alpha[l, ], decreasing = TRUE)
@@ -172,5 +214,47 @@ mvs_cs <- function(f, R, coverage = 0.95, min_abs_corr = 0.5) {
         set <- sort(o[seq_len(k)])
         if (min(abs(R[set, set])) >= min_abs_corr) out[[as.character(l)]] <- set
     }
-    out[!duplicated(out)]
+    out
+}
+
+# Start of the joint fit from the credible sets of the two independent SuSiE fits.
+# sets: list of list(trait, set = variant indices, b = posterior mean coefficients of
+# all p variants, V = second moment of the effect, lbf), standardized genotypes and
+# traits, in the order trait 1 then trait 2, each in credible-set order.
+# Merge rule (as build_susie_start in mvsusie_region.cpp): trait-1 sets in descending
+# lbf, each taking the unmerged trait-2 set that shares a variant with it and has the
+# largest lbf; a merged slot has both columns, the larger V and the summed lbf. Slots
+# in descending lbf, at most L.
+mvs_susie_start <- function(sets, p, L = 10) {
+    trait <- vapply(sets, function(z) z$trait, 1); lbf <- vapply(sets, function(z) z$lbf, 1)
+    i1 <- which(trait == 1); i2 <- which(trait == 2)
+    partner <- integer(length(sets)); taken <- logical(length(sets))
+    for (i in i1[order(-lbf[i1])]) {
+        hit <- i2[!taken[i2] & vapply(sets[i2], function(z) length(intersect(z$set, sets[[i]]$set)) > 0, TRUE)]
+        if (length(hit)) { partner[i] <- hit[which.max(lbf[hit])]; taken[partner[i]] <- TRUE }
+    }
+    slots <- list()
+    for (i in c(i1, i2[!taken[i2]])) {
+        b <- matrix(0, p, 2); b[, trait[i]] <- sets[[i]]$b; V <- sets[[i]]$V; score <- lbf[i]
+        if (partner[i]) { b[, 2] <- sets[[partner[i]]]$b; V <- max(V, sets[[partner[i]]]$V); score <- score + lbf[partner[i]] }
+        slots[[length(slots) + 1]] <- list(b = b, V = V, lbf = score)
+    }
+    if (!length(slots)) return(NULL)
+    o <- order(-vapply(slots, function(z) z$lbf, 1)); o <- o[seq_len(min(L, length(o)))]
+    list(B = lapply(slots[o], function(z) z$b), V = vapply(slots[o], function(z) z$V, 1))
+}
+
+# The sets for mvs_susie_start() from the binary's '.susie.cs' table (standardized
+# design). Only the members of each set are listed there, with six digits, so b and V
+# miss the mass outside the set: a start close to the binary's, not equal to it.
+mvs_susie_sets <- function(cs, variants, traits, trait_sd) {
+    sets <- list()
+    for (t in 1:2) for (id in sort(unique(cs$cs_id[cs$trait == traits[t]]))) {
+        rows <- cs[cs$trait == traits[t] & cs$cs_id == id, ]
+        j <- match(rows$variant, variants)
+        b <- numeric(length(variants)); b[j] <- rows$alpha * rows$mu / trait_sd[t]
+        sets[[length(sets) + 1]] <- list(trait = t, id = id, set = j, b = b,
+                                         V = sum(rows$alpha * rows$mu2) / trait_sd[t]^2, lbf = rows$cs_lbf[1])
+    }
+    sets
 }

@@ -13,6 +13,15 @@ enum class Start { both, ratio, zero, reference };
 
 const char* start_name(Start start);
 
+// Variance behind the headline SE and interval: automatic takes the conservative
+// one when |rho| >= 0.5.
+enum class Se { automatic, standard, conservative };
+
+// total:    noise covariance of the two score vectors fixed at [[1,rho],[rho,1]]
+//           (the R package's model)
+// estimate: the 2x2 residual covariance is re-estimated after every sweep
+enum class Residual { total, estimate };
+
 struct Options {
     int Lx = 10, Ly = 10;
     int max_iter = 10000, samples = 1000, seed = 1;
@@ -25,6 +34,10 @@ struct Options {
     // gamma_rem_tol SDs. gamma_tol = 0 leaves the ELBO rule alone.
     double gamma_tol = 1e-3, gamma_rem_tol = 0.05;
     double min_exposure_z = 6; // weak_exposure below this lead |z_x|; 0 disables
+    Se se = Se::automatic;
+    Residual residual = Residual::total;
+    // Keep status converged when the two starts of Start::both end at different slopes.
+    bool keep_disagree = false;
 };
 
 // Posterior mean and equal-tail 95% interval.
@@ -50,11 +63,12 @@ struct Result {
     PosteriorSummary direct_pathway_share; // direct / (direct + mediated), before covariance
     double prob_direct_gt_mediated;
 
-    // failed (non-finite ELBO; no posterior is returned), no_exposure_signal
-    // (every exposure prior variance is 0), max_iter, weak_exposure, converged;
+    // failed (no posterior is returned), no_exposure_signal (every exposure
+    // prior variance is 0), max_iter, weak_exposure, starts_disagree, converged;
     // the first that applies.
     const char* status;
     bool failed;
+    const char* failure; // reason when failed, else nullptr
     Start start;          // start of the reported fit
     int start_iterations; // sweeps of the exposure-only pass (0 for reference)
     bool start_converged;
@@ -62,9 +76,18 @@ struct Result {
     double gamma_alt, elbo_alt;
     bool converged_alt;
     int lead; // variant with the largest |z_x|
+    // Both starts converged, more than sqrt(total_var) apart. The status is then
+    // starts_disagree unless an earlier status applies or Options::keep_disagree.
+    bool starts_disagree;
+    bool conservative_se; // the headline SE is sqrt(conservative_var)
+    // Noise covariance of the fit: 1, 1, rho in Residual::total, the last
+    // estimate otherwise (traits scaled to unit total variance).
+    double resid_var_x, resid_var_y, resid_corr;
 };
 
+// rho is the overlap correlation of the model; sample_r the correlation of the
+// two adjusted traits, used by Residual::estimate (which starts from rho).
 Result fit(const Eigen::VectorXd& zx, const Eigen::VectorXd& zy,
-           const Eigen::MatrixXd& ld, int n, double rho, const Options& opt);
+           const Eigen::MatrixXd& ld, int n, double rho, double sample_r, const Options& opt);
 
 }
