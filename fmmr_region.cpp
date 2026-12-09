@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <limits>
 
 namespace fmmr {
 
@@ -47,7 +49,8 @@ void write_headers(const RegionOutputs& out, int lbf_columns) {
     hprintf(out.summary, "\tprob_direct_gt_mediated");
     for (const auto& column : variance_columns)
         hprintf(out.summary, "\t%s_ci95_low\t%s_ci95_high", column.name, column.name);
-    hprintf(out.summary, "\n");
+    hprintf(out.summary, "\tstart\tniter_start\tstart_converged\tgamma_alt\telbo_alt\tconverged_alt"
+                         "\tlead_variant_x\tlead_z_x\tlead_z_y\n");
     hprintf(out.snps, "#variant\tz_x\tz_y\tpip_b\tpip_a\tmean_b\tmean_a\texposure\toutcome\tregion"
                       "\texposure_effect\tdirect_outcome_effect\tmediated_outcome_effect\ttotal_outcome_effect"
                       "\texposure_effect_pip\tdirect_outcome_effect_pip\texposure_cs_ids\tdirect_outcome_cs_ids\t%s\n",
@@ -162,31 +165,67 @@ void write_direction(const DirectionRows& rows, const Result& fit, const Eigen::
                      susie::SusieDesign& design, double coverage, double purity, int lbf_columns) {
     const auto& b = fit.exposure;
     const auto& a = fit.direct;
-    const auto b_sets = write_family(rows, b, fit.exposure_conditional_variance, true, design, coverage, purity, lbf_columns);
-    const auto a_sets = write_family(rows, a, fit.direct_conditional_variance, false, design, coverage, purity, lbf_columns);
-    if (!b_sets.active) warning("FinemappingMR (%s): no active exposure component; gamma is prior-dominated", rows.keys.c_str());
+    const int p = rows.usable.size();
+    FamilySummary b_sets, a_sets;
+    if (!fit.failed) {
+        b_sets = write_family(rows, b, fit.exposure_conditional_variance, true, design, coverage, purity, lbf_columns);
+        a_sets = write_family(rows, a, fit.direct_conditional_variance, false, design, coverage, purity, lbf_columns);
+    }
 
+    // Slope, SE, interval and the variance decomposition are reported for
+    // converged fits only; the columns of the raw fit are always written.
+    const bool report = !std::strcmp(fit.status, "converged");
+    const double na = std::numeric_limits<double>::quiet_NaN();
+    htsFile* fp = rows.out.summary;
+    auto count = [&](int value) {
+        if (fit.failed) hprintf(fp, "\tNA");
+        else hprintf(fp, "\t%d", value);
+    };
+    hprintf(fp, "%s\t%d\t%d\t%.12g", rows.keys.c_str(), rows.n, p, rho);
+    for (double value : {fit.gamma, fit.gamma_var, fit.total_var, fit.conservative_var})
+        write_summary_value(fp, value);
+    count(fit.iterations);
+    count(fit.converged);
+    write_summary_value(fp, fit.elbo);
+    count(b_sets.active);
+    count(a_sets.active);
     const double se = std::sqrt(fit.total_var);
-    hprintf(rows.out.summary, "%s\t%d\t%d\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%d\t%d\t%.12g\t%d\t%d"
-                              "\t%.12g\t%.12g\t%.12g\t%.12g\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%.12g",
-            rows.keys.c_str(), rows.n, static_cast<int>(rows.usable.size()), rho, fit.gamma, fit.gamma_var,
-            fit.total_var, fit.conservative_var, fit.iterations, int(fit.converged), fit.elbo, b_sets.active, a_sets.active,
-            fit.gamma, se, fit.gamma - 1.96*se, fit.gamma + 1.96*se, fit.converged ? "converged" : "max_iter",
-            int(b.V.size()), int(a.V.size()), b_sets.reported, a_sets.reported,
-            b_sets.distinct_variants, a_sets.distinct_variants, rho);
+    for (double value : {fit.gamma, se, fit.gamma - 1.96*se, fit.gamma + 1.96*se})
+        write_summary_value(fp, report ? value : na);
+    hprintf(fp, "\t%s", fit.status);
+    for (int value : {int(b.V.size()), int(a.V.size()), b_sets.reported, a_sets.reported,
+                      b_sets.distinct_variants, a_sets.distinct_variants})
+        count(value);
+    hprintf(fp, "\t%.12g", rho);
     for (const auto& column : variance_columns)
-        write_summary_value(rows.out.summary, (fit.*column.member).mean);
-    write_summary_value(rows.out.summary, fit.prob_direct_gt_mediated);
+        write_summary_value(fp, report ? (fit.*column.member).mean : na);
+    write_summary_value(fp, report ? fit.prob_direct_gt_mediated : na);
     for (const auto& column : variance_columns) {
         const auto& summary = fit.*column.member;
-        write_summary_value(rows.out.summary, summary.low);
-        write_summary_value(rows.out.summary, summary.high);
+        write_summary_value(fp, report ? summary.low : na);
+        write_summary_value(fp, report ? summary.high : na);
     }
-    hprintf(rows.out.summary, "\n");
+    hprintf(fp, "\t%s\t%d", start_name(fit.start), fit.start_iterations);
+    if (fit.start == Start::reference) hprintf(fp, "\tNA");
+    else hprintf(fp, "\t%d", int(fit.start_converged));
+    write_summary_value(fp, fit.gamma_alt);
+    write_summary_value(fp, fit.elbo_alt);
+    if (std::isnan(fit.elbo_alt)) hprintf(fp, "\tNA");
+    else hprintf(fp, "\t%d", int(fit.converged_alt));
+    hprintf(fp, "\t%s\t%.12g\t%.12g\n", rows.variant(fit.lead).to_string().c_str(),
+            z(fit.lead, rows.x), z(fit.lead, 1-rows.x));
 
+    if (fit.failed) {
+        for (int j = 0; j < p; ++j) {
+            hprintf(rows.out.snps, "%s\t%.12g\t%.12g\tNA\tNA\tNA\tNA\t%s\tNA\tNA\tNA\tNA\tNA\tNA\tNA\tNA",
+                    rows.variant(j).to_string().c_str(), z(j,rows.x), z(j,1-rows.x), rows.keys.c_str());
+            rows.write_variant_stats(rows.out.snps, j);
+        }
+        return;
+    }
     const Eigen::VectorXd mean_b = b.alpha.cwiseProduct(b.mu).colwise().sum();
     const Eigen::VectorXd mean_a = a.alpha.cwiseProduct(a.mu).colwise().sum();
-    for (int j = 0; j < static_cast<int>(rows.usable.size()); ++j) {
+    for (int j = 0; j < p; ++j) {
         const double mediated = fit.gamma * mean_b(j);
         const auto& b_ids = b_sets.membership[j];
         const auto& a_ids = a_sets.membership[j];
@@ -241,8 +280,37 @@ void run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eige
         notice("FinemappingMR %s -> %s: n=%d, %d usable variants, rho=%.6g",
                traits[x].c_str(), traits[1-x].c_str(), n, p, rho);
         const Result result = fit(z.col(x), z.col(1-x), ld, n, rho, options);
-        if (!result.converged)
-            warning("FinemappingMR %s -> %s reached --fmmr-max-iter before ELBO convergence", traits[x].c_str(), traits[1-x].c_str());
+        const char* x_name = traits[x].c_str();
+        const char* y_name = traits[1-x].c_str();
+        if (options.start != Start::reference && !result.start_converged)
+            warning("FinemappingMR %s -> %s: the exposure-only pass of the start did not converge in %d sweeps",
+                    x_name, y_name, result.start_iterations);
+        const double lead_z = z(result.lead, x);
+        if (result.failed)
+            warning("FinemappingMR %s -> %s failed (non-finite ELBO at sweep %d); fit_status is failed and the fit columns are NA",
+                    x_name, y_name, result.iterations);
+        else if (!std::strcmp(result.status, "no_exposure_signal"))
+            warning("FinemappingMR %s -> %s: no exposure effect was fitted (lead z_x %.3g); gamma is at its prior, "
+                    "fit_status is no_exposure_signal and the slope is reported as NA", x_name, y_name, lead_z);
+        else if (!std::strcmp(result.status, "max_iter"))
+            warning("FinemappingMR %s -> %s did not converge in %d sweeps (--fmmr-max-iter); "
+                    "fit_status is max_iter and the slope is reported as NA", x_name, y_name, result.iterations);
+        else if (!std::strcmp(result.status, "weak_exposure"))
+            warning("FinemappingMR %s -> %s: lead |z_x| %.3g is below --fmmr-min-exposure-z %g; "
+                    "fit_status is weak_exposure and the slope is reported as NA",
+                    x_name, y_name, std::abs(lead_z), options.min_exposure_z);
+        else
+            notice("FinemappingMR %s -> %s: converged in %d sweeps from the %s start, gamma %.6g",
+                   x_name, y_name, result.iterations, start_name(result.start), result.gamma);
+        // Both starts converged at different slopes: the reported one is only the
+        // mode with the higher ELBO.
+        if (!std::strcmp(result.status, "converged") && result.converged_alt && std::isfinite(result.gamma_alt) &&
+            std::abs(result.gamma - result.gamma_alt) > std::sqrt(result.total_var))
+            warning("FinemappingMR %s -> %s: the two starts of --fmmr-start both disagree: gamma %.6g (%s start, ELBO %.6g) "
+                    "against gamma_alt %.6g (ELBO %.6g), more than one SE (%.3g) apart; the reported slope and interval "
+                    "describe one of two modes and are not a robust estimate",
+                    x_name, y_name, result.gamma, start_name(result.start), result.elbo, result.gamma_alt,
+                    result.elbo_alt, std::sqrt(result.total_var));
         DirectionRows rows{outputs, genotypes, marginal, usable, x, n, traits[x] + "\t" + traits[1-x] + "\t" + region};
         write_direction(rows, result, z, rho, design, coverage, purity, lbf_columns);
     }

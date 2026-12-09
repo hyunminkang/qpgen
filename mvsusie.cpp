@@ -306,15 +306,11 @@ Result fit(susie::SusieDesign& design, const MatrixXd& Y, const MatrixXd& XtY,
         out.trait_alpha[t] = MatrixXd::Zero(L, p);
     }
 
-    // A new symmetric Gram costs about n*p^2 flops and p^2 doubles. For
-    // each two-trait update it saves two n-by-p products (8*n*p flops)
-    // at a cost of one p-by-p product (4*p^2). Build one only if that
-    // work pays off within the ten EM warm-up sweeps. This keeps large
-    // paired loci close to n=p on the matrix-free path.
-    const int warmup = std::min(10, options.max_iter);
-    const double savings = (8.0 * n * p - 4.0 * p * p) * L * warmup;
-    const bool use_gram =
-        savings > 0 && (design.has_XtX() || (p <= n && static_cast<double>(n) * p * (p + 1.0) <= savings));
+    // With X'X each two-trait update is one p-by-p product instead of two
+    // n-by-p products, which pays only while p < 2n. Use the Gram cached in
+    // the design in that range; build a new one (n*p^2 flops, p^2 doubles,
+    // threaded level-3 BLAS) only for p <= n and p <= gram_max_p.
+    const bool use_gram = (design.has_XtX() && p < 2 * static_cast<long long>(n)) || (p <= n && p <= gram_max_p);
     const MatrixXd& projection = use_gram ? design.XtX() : design.X();
     const int rows = projection.rows();
     std::vector<MatrixXd> projected(L, MatrixXd::Zero(rows, 2));

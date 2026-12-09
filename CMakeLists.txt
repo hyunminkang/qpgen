@@ -223,3 +223,34 @@ TARGET_LINK_LIBRARIES(${APP_EXE} PRIVATE Eigen3::Eigen ${QGEN_LIBRARIES} ${HTS_L
 
 
 install(TARGETS ${APP_EXE} RUNTIME DESTINATION bin)
+
+# Tests: ctest -L core | -L r | -L reference (or tests/run_all.sh with a prebuilt binary).
+# Exit code 77 means skipped (missing tool or R package).
+enable_testing()
+set(QPGEN_TEST_EXE "" CACHE FILEPATH "Binary under test (default: the built qpgentools)")
+set(QPGEN_TEST_RLIB "" CACHE STRING "Colon-separated R libraries for the reference tests")
+set(QPGEN_FMMR_REF "" CACHE PATH "finemappingMR checkout for the FMMR reference test")
+if(QPGEN_TEST_EXE)
+    set(QPGEN_TEST_BIN ${QPGEN_TEST_EXE})
+else()
+    set(QPGEN_TEST_BIN $<TARGET_FILE:${APP_EXE}>)
+endif()
+find_program(QPGEN_PYTHON3 python3)
+find_program(QPGEN_RSCRIPT Rscript)
+set(QPGEN_TEST_ENV "QPGEN_TEST_RLIB=${QPGEN_TEST_RLIB}" "QPGEN_FMMR_REF=${QPGEN_FMMR_REF}")
+if(QPGEN_PYTHON3)
+    add_test(NAME output_open COMMAND ${QPGEN_PYTHON3} ${CMAKE_SOURCE_DIR}/tests/output_open.py ${QPGEN_TEST_BIN})
+    set_tests_properties(output_open PROPERTIES LABELS core SKIP_RETURN_CODE 77 TIMEOUT 300)
+endif()
+if(QPGEN_RSCRIPT)
+    foreach(t fmmr_overlap fmmr_start mvsusie susie_coloc)
+        add_test(NAME ${t} COMMAND ${QPGEN_RSCRIPT} --vanilla ${CMAKE_SOURCE_DIR}/tests/${t}.R ${QPGEN_TEST_BIN})
+        set_tests_properties(${t} PROPERTIES LABELS r SKIP_RETURN_CODE 77 TIMEOUT 300 ENVIRONMENT "QPGEN_FMMR_REF=")
+    endforeach()
+    foreach(t fmmr_overlap mvsusie susie_coloc)
+        add_test(NAME ${t}_reference
+                 COMMAND ${QPGEN_RSCRIPT} --vanilla ${CMAKE_SOURCE_DIR}/tests/${t}.R ${QPGEN_TEST_BIN} --reference)
+        set_tests_properties(${t}_reference PROPERTIES LABELS reference SKIP_RETURN_CODE 77 TIMEOUT 300
+                             ENVIRONMENT "${QPGEN_TEST_ENV}")
+    endforeach()
+endif()

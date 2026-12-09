@@ -1,11 +1,17 @@
-# Rscript --vanilla tests/fmmr_overlap.R bin/qpgentools [path/to/balr411/finemappingMR]
+# Rscript --vanilla tests/fmmr_overlap.R bin/qpgentools [path/to/balr411/finemappingMR] [--reference]
 # End-to-end fixture with a complete-case intersection and a quantitative covariate.
-args <- commandArgs(TRUE)
-exe <- normalizePath(args[1], mustWork = TRUE)
-reference <- if (length(args) > 1) normalizePath(args[2], mustWork = TRUE) else NULL
-work <- tempfile("fmmr-test-")
-dir.create(work)
-setwd(work)
+# The reference checkout can also be given in QPGEN_FMMR_REF; --reference without
+# one skips the test (exit 77).
+source(file.path(dirname(normalizePath(sub("^--file=", "",
+    grep("^--file=", commandArgs(FALSE), value = TRUE)[1]))), "testlib", "fixture.R"))
+a <- test_args()
+exe <- a$exe
+reference <- if (length(a$rest)) a$rest[1] else Sys.getenv("QPGEN_FMMR_REF")
+reference <- if (nzchar(reference)) normalizePath(reference, mustWork = TRUE) else NULL
+if (a$reference && is.null(reference)) skip_test("no finemappingMR checkout (argument or QPGEN_FMMR_REF)")
+if (!is.null(reference)) need("matrixStats")
+need_tool("bgzip", "tabix")
+test_workdir("fmmr-test-")
 set.seed(29011)
 n <- 600
 p <- 24
@@ -19,37 +25,29 @@ x <- as.numeric(b + C + noise)
 y <- as.numeric(.4*b + .35*scale(G[, 6]) - .9*C + .65*noise + .75*rnorm(n))
 x[1:12] <- NA
 y[13:20] <- NA
-table_out <- function(x, path)
-    write.table(x, path, quote = FALSE, sep = "\t", row.names = FALSE)
+table_out <- write_table
 table_out(data.frame(FID = 0, IID = iid, X = x, Y = y), "pheno")
 table_out(data.frame(FID = 0, IID = iid, C = C), "cov")
-writeLines(c("#FID\tIID", paste(0, iid, sep = "\t")), "sim.psam")
 # Extra variants exercise exact LD, projection and missing genotypes with a major ALT allele.
 incomplete <- 2 - G[, 1]
 incomplete[seq(2, n, by = 3)] <- NA
 all_G <- cbind(G, G[, 1], rbinom(n, 2, .4), incomplete)
-pack <- function(g) {
-    codes <- c(3, 2, 0)[g + 1]
-    codes[is.na(g)] <- 1
-    as.raw(drop(c(1, 4, 16, 64) %*% matrix(codes, 4)))
-}
-writeBin(c(as.raw(c(108, 27, 1)), as.raw(apply(all_G, 2, pack))), "sim.bed")
-idx <- seq_len(ncol(all_G))
-writeLines(c("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tINDEX",
-             paste(1, idx, paste0("v", idx), "A", "C", ".", "PASS", ".", idx, sep = "\t")), "idx")
-stopifnot(system2("bgzip", c("-c", "idx"), stdout = "idx.gz") == 0,
-          system2("tabix", c("-s", "1", "-b", "2", "-e", "2", "idx.gz")) == 0)
+write_plink1(all_G, iid = iid)
+# The R package's start, stopping rule and reporting (no exposure-strength gate). Runs
+# use them unless legacy = FALSE, so the checks of the output tables do not depend on
+# the default start.
+legacy_args <- c("--fmmr-start", "reference", "--fmmr-gamma-tol", "0", "--fmmr-min-exposure-z", "0",
+                 if (has_option(exe, "--fmmr-se")) c("--fmmr-se", "standard"))
 run <- function(prefix, extra = character(), last = p, first = 1, ok = TRUE, covfile = "cov",
-                pheno = "pheno", trait1 = "X", trait2 = "Y", pgen = "sim.bed", pivar = "idx.gz") {
-    status <- system2(exe, c("region-assoc-twotraits", "--pgen", pgen, "--psam", "sim.psam",
-                     "--pivar", pivar, "--pheno", pheno, "--cov", covfile,
-                     "--region", sprintf("1:%d-%d", first, last), "--trait1", trait1, "--trait2", trait2,
-                     "--fmmr", "--out", prefix, extra), stdout = paste0(prefix,".log"), stderr = paste0(prefix,".log"))
-    if ((status == 0) != ok) stop(paste(readLines(paste0(prefix, ".log")), collapse = "\n"))
-}
+                pheno = "pheno", trait1 = "X", trait2 = "Y", pgen = "sim.bed", pivar = "idx.gz",
+                legacy = TRUE)
+    run_twotraits(exe, prefix, c("--pgen", pgen, "--psam", "sim.psam",
+                  "--pivar", pivar, "--pheno", pheno, "--cov", covfile,
+                  "--region", sprintf("1:%d-%d", first, last), "--trait1", trait1, "--trait2", trait2,
+                  "--fmmr", if (legacy) legacy_args, extra), ok = ok)
+read_table_out <- read_out
 read_out <- function(prefix, which = "", exposure = "X") {
-    rows <- read.delim(paste0(prefix, ".fmmr", which, ".tsv.gz"), check.names = FALSE)
-    names(rows)[1] <- sub("^#", "", names(rows)[1])
+    rows <- read_table_out(prefix, paste0(".fmmr", which, ".tsv.gz"))
     if (!is.null(exposure)) rows <- rows[rows$exposure == exposure, , drop = FALSE]
     rownames(rows) <- NULL
     rows
@@ -99,25 +97,39 @@ variance_summaries <- c(variance_terms, "direct_pathway_share")
 variance_cols <- c(variance_summaries, paste0(variance_summaries, "_ci95_low"),
                    paste0(variance_summaries, "_ci95_high"), "prob_direct_gt_mediated")
 
-check_fit <- function(prefix, exposure) {
+report_cols <- c("mr_slope", "corrected_se", "ci95_low", "ci95_high")
+
+check_fit <- function(prefix, exposure, min_z = 0) {
     locus <- read_out(prefix, exposure = exposure)
     variants <- read_out(prefix, ".snp", exposure)
     members <- read_out(prefix, ".cs", exposure)
     effects <- read_out(prefix, ".components", exposure)
     factors <- read_out(prefix, ".lbf", exposure)
-    stopifnot(all(variance_cols %in% names(locus)),
-              close_enough(locus$outcome_local_var,
-                           locus$outcome_mediated_var + locus$outcome_direct_var + locus$outcome_cross_term),
-              all(unlist(locus[paste0(variance_summaries, "_ci95_low")]) <=
-                  unlist(locus[paste0(variance_summaries, "_ci95_high")])),
-              locus$prob_direct_gt_mediated >= 0, locus$prob_direct_gt_mediated <= 1,
-              locus$direct_pathway_share_ci95_low >= 0, locus$direct_pathway_share_ci95_high <= 1)
-    stopifnot(locus$mr_slope == locus$gamma, locus$overlap_score_correlation == locus$rho,
-              close_enough(locus$corrected_se, sqrt(locus$gamma_total_var)),
-              close_enough(locus$ci95_low, locus$gamma - 1.96 * locus$corrected_se),
-              close_enough(locus$ci95_high, locus$gamma + 1.96 * locus$corrected_se),
-              locus$fit_status == if (locus$converged) "converged" else "max_iter",
-              close_enough(variants$exposure_effect, variants$mean_b),
+    # fit_status: the first that applies. Slope, SE, interval and the variance
+    # decomposition are NA unless it is 'converged'; the raw fit columns always hold numbers.
+    exposure_v <- effects$prior_variance[effects$signal_type == "exposure_effect"]
+    lead <- which.max(abs(variants$z_x))
+    status <- if (all(exposure_v == 0)) "no_exposure_signal" else if (!locus$converged) "max_iter"
+              else if (abs(variants$z_x[lead]) < min_z) "weak_exposure" else "converged"
+    stopifnot(all(variance_cols %in% names(locus)), locus$fit_status == status,
+              all(is.finite(unlist(locus[c("gamma", "gamma_var", "gamma_total_var",
+                                           "gamma_total_var_conservative", "elbo_shifted")]))),
+              locus$overlap_score_correlation == locus$rho,
+              locus$lead_variant_x == variants$variant[lead], locus$lead_z_x == variants$z_x[lead],
+              locus$lead_z_y == variants$z_y[lead])
+    if (status == "converged") {
+        stopifnot(close_enough(locus$outcome_local_var,
+                               locus$outcome_mediated_var + locus$outcome_direct_var + locus$outcome_cross_term),
+                  all(unlist(locus[paste0(variance_summaries, "_ci95_low")]) <=
+                      unlist(locus[paste0(variance_summaries, "_ci95_high")])),
+                  locus$prob_direct_gt_mediated >= 0, locus$prob_direct_gt_mediated <= 1,
+                  locus$direct_pathway_share_ci95_low >= 0, locus$direct_pathway_share_ci95_high <= 1,
+                  locus$mr_slope == locus$gamma,
+                  close_enough(locus$corrected_se, sqrt(locus$gamma_total_var)),
+                  close_enough(locus$ci95_low, locus$gamma - 1.96 * locus$corrected_se),
+                  close_enough(locus$ci95_high, locus$gamma + 1.96 * locus$corrected_se))
+    } else stopifnot(all(is.na(locus[c(report_cols, variance_cols)])))
+    stopifnot(close_enough(variants$exposure_effect, variants$mean_b),
               close_enough(variants$direct_outcome_effect, variants$mean_a),
               close_enough(variants$mediated_outcome_effect, locus$gamma * variants$mean_b),
               close_enough(variants$total_outcome_effect, variants$mean_a + locus$gamma * variants$mean_b),
@@ -195,9 +207,36 @@ stopifnot(nrow(dup) > 0,
           identical(read_out("permissive")[variance_cols], read_out("strict")[variance_cols]),
           identical(read_out("permissive", ".lbf"), read_out("strict", ".lbf")))
 
+# Default options (two starts, slope criteria, exposure-strength gate) on the same data.
+run("default", "--output-lbf", legacy = FALSE)
+for (exposure in c("X", "Y")) check_fit("default", exposure, min_z = 6)
+dflt <- read_out("default", exposure = NULL)
+stopifnot(all(dflt$start %in% c("ratio", "zero")), all(dflt$start_converged == 1), all(dflt$niter_start >= 1),
+          all(is.finite(dflt$gamma_alt)), all(is.finite(dflt$elbo_alt)), all(dflt$converged_alt %in% 0:1),
+          all(dflt$elbo_shifted >= dflt$elbo_alt - 1e-6))
+# Each start alone gives one of the two fits; 'both' keeps the higher ELBO (ratio on a tie).
+starts <- c("ratio", "zero")
+for (start in starts) run(paste0("start_", start), c("--fmmr-start", start, "--output-lbf"), legacy = FALSE)
+single <- lapply(setNames(starts, starts), function(start) read_out(paste0("start_", start), exposure = NULL))
+for (i in 1:2) {
+    used <- dflt$start[i]
+    other <- setdiff(starts, used)
+    stopifnot(single[[used]]$start[i] == used, is.na(single[[used]]$gamma_alt[i]),
+              dflt$gamma[i] == single[[used]]$gamma[i], dflt$elbo_shifted[i] == single[[used]]$elbo_shifted[i],
+              dflt$niter[i] == single[[used]]$niter[i], dflt$gamma_alt[i] == single[[other]]$gamma[i],
+              dflt$elbo_alt[i] == single[[other]]$elbo_shifted[i],
+              dflt$converged_alt[i] == single[[other]]$converged[i],
+              if (used == "zero") dflt$elbo_shifted[i] > dflt$elbo_alt[i] + 1e-6 else TRUE)
+}
+cat(sprintf("default start, exposure %s: start %s, gamma %.6f (other start %.6f), status %s, %d sweeps\n",
+            dflt$exposure, dflt$start, dflt$gamma, dflt$gamma_alt, dflt$fit_status, dflt$niter), sep = "")
+
 # Reference comparisons for convergence at a specific sweep and for the final fit.
 run("sweep", c("--fmmr-max-iter", "3"))
 early <- read_out("sweep")
+# The R package's stopping rule on the two new starts, for the comparison below.
+for (start in starts) run(paste0("elbo_rule_", start), c("--fmmr-start", start, "--fmmr-gamma-tol", "0",
+                                                         "--fmmr-min-exposure-z", "0"), legacy = FALSE)
 
 if (!is.null(reference)) {
     for (file in list.files(file.path(reference, "R"), "\\.R$", full.names = TRUE)) source(file)
@@ -214,7 +253,7 @@ if (!is.null(reference)) {
             conservative_total_variance = conservative)))
         pip <- function(probs, v) 1 - apply(1-probs[[1]][v[,1] > 1e-9,,drop=FALSE], 2, prod)
         var <- if (conservative) res$gamma_total_var_conservative else res$gamma_total_var
-        stopifnot(abs(res$gamma-ref$res$gamma) < 1e-4,
+        stopifnot(abs(res$gamma-ref$res$gamma) < 1e-6,
                   abs(res$gamma_var-ref$res$gamma_var) < 1e-5,
                   abs(res$elbo_shifted + offset-tail(ref$elbo,1)) < 1e-4,
                   abs(var/ref$res$gamma_total_var - 1) < .05,
@@ -239,6 +278,77 @@ if (!is.null(reference)) {
         cat(sprintf("R comparison: rho %.5f, gamma %.8f / %.8f, variance %.8f / %.8f\n",
                     rho, res$gamma, ref$res$gamma, var, ref$res$gamma_total_var))
     }
+
+    local({
+    # The ratio and zero starts through the package's own initial values. The
+    # exposure-only pass is redone here: single-effect updates with score sqrt(N) z_x,
+    # precision N and the binary's prior-variance search (golden section on log V).
+    log_bf <- function(v, prec, s2) {
+        cv <- v / (1 + v * prec)
+        -0.5 * log1p(v * prec) + 0.5 * cv * max(s2) + log(mean(exp((s2 - max(s2)) * 0.5 * cv)))
+    }
+    estimate_prior <- function(s2, prec, old) {
+        if (max(s2) <= prec) return(0)
+        ratio <- 0.61803398874989485; lo <- -30; hi <- 0
+        u <- hi - ratio * (hi - lo); w <- lo + ratio * (hi - lo)
+        fu <- log_bf(exp(u), prec, s2); fw <- log_bf(exp(w), prec, s2)
+        while (hi - lo > 1e-7) {
+            if (fu > fw) { hi <- w; w <- u; fw <- fu; u <- hi - ratio * (hi - lo); fu <- log_bf(exp(u), prec, s2) }
+            else { lo <- u; u <- w; fu <- fw; w <- lo + ratio * (hi - lo); fw <- log_bf(exp(w), prec, s2) }
+        }
+        v <- exp((lo + hi) / 2); best <- log_bf(v, prec, s2)
+        if (log_bf(old, prec, s2) > best) { v <- old; best <- log_bf(old, prec, s2) }
+        if (best > 0) v else 0
+    }
+    exposure_only <- function(zx, L = 10, tol = 1e-4, max_iter = 100) {
+        score <- sqrt(N) * zx; prec <- N
+        alpha <- mu <- mu2 <- matrix(0, L, p); V <- rep(.2, L); kl <- numeric(L)
+        previous <- -Inf
+        for (it in seq_len(max_iter)) {
+            for (l in seq_len(L)) {
+                s <- score - prec * drop(R %*% colSums(alpha[-l, , drop = FALSE] * mu[-l, , drop = FALSE]))
+                V[l] <- estimate_prior(s^2, prec, V[l])
+                if (V[l] == 0) { alpha[l, ] <- mu[l, ] <- mu2[l, ] <- 0; kl[l] <- 0; next }
+                cv <- V[l] / (1 + prec * V[l])
+                w <- exp((s^2 - max(s^2)) * 0.5 * cv); w <- w / sum(w)
+                alpha[l, ] <- w; mu[l, ] <- cv * s; mu2[l, ] <- (cv * s)^2 + cv
+                kl[l] <- 0.5 * (1 + log(cv / V[l]) - sum(w * mu2[l, ]) / V[l]) - sum(w[w > 0] * log(p * w[w > 0]))
+            }
+            m <- colSums(alpha * mu)
+            bb <- drop(m %*% R %*% m) + sum(alpha * (mu2 - mu * t(R %*% t(alpha * mu))))
+            elbo <- sum(m * score) - 0.5 * prec * bb + sum(kl)
+            if (abs(elbo - previous) < tol) break
+            previous <- elbo
+        }
+        list(V = V, mu = mu, mu2 = mu2, alpha = alpha, mean = m, bb = bb, sweeps = it)
+    }
+    for (i in 1:2) {
+        zx <- Z[, i]; zy <- Z[, 3 - i]
+        e <- exposure_only(zx)
+        q <- N / (1 - rho^2)
+        g_var <- 1 / (1e-6 + q * e$bb)
+        g <- g_var * (sum(e$mean * sqrt(N) * (zy - rho * zx)) / (1 - rho^2) + q * rho * e$bb)
+        init <- list(ratio = c(g, g^2 + g_var), zero = c(0, 0))
+        for (start in starts) {
+            # The package tests alpha against zero-variance effects as uniform, not zero.
+            alpha <- e$alpha; alpha[e$V == 0, ] <- 1 / p
+            invisible(capture.output(ref <- finemappingMR_sampleOverlap(
+                zx, zy, R, rho, N, N, num_samples = 2,
+                susie_init = list(list(V = e$V, mu = e$mu, mu2 = e$mu2, alpha = alpha)),
+                mu_gamma_init = init[[start]][1], mu2_gamma_init = init[[start]][2])))
+            prefix <- paste0("elbo_rule_", start)
+            mine <- read_out(prefix, exposure = c("X", "Y")[i])
+            mine_snps <- read_out(prefix, ".snp", c("X", "Y")[i])
+            pip <- function(probs, v) 1 - apply(1 - probs[[1]][v[, 1] > 1e-9, , drop = FALSE], 2, prod)
+            stopifnot(mine$niter_start == e$sweeps, mine$niter == length(ref$elbo),
+                      abs(mine$gamma - ref$res$gamma) < 1e-6, abs(mine$gamma_var - ref$res$gamma_var) < 1e-7,
+                      max(abs(mine_snps$pip_b - pip(ref$alpha_b, ref$V_x))) < 1e-4,
+                      max(abs(mine_snps$pip_a - pip(ref$alpha_a, ref$V_y))) < 1e-4)
+            cat(sprintf("R comparison, %s start, exposure %s: gamma %.8f / %.8f, %d sweeps\n",
+                        start, c("X", "Y")[i], mine$gamma, ref$res$gamma, mine$niter))
+        }
+    }
+    })
 }
 
 # The unit-diagonal LD likelihood stays defined for exact duplicate columns.
@@ -273,29 +383,53 @@ stopifnot(abs(read_out("rint")$rho-cor(adj)[1,2]) < 1e-9,
 null <- qr.resid(qr(cbind(1, C, G)), matrix(rnorm(n*2), n, 2))
 table_out(data.frame(FID=0, IID=iid, X=null[,1], Y=null[,2]), "null")
 run("uninformative", pheno="null")
-rn <- read_out("uninformative")
-stopifnot(rn$n_active_b == 0, rn$gamma == 0, rn$gamma_var == 1e6,
-          rn$gamma_total_var == 1e6, nrow(read_out("uninformative", ".cs")) == 0,
-          all(unlist(rn[c(variance_terms, paste0(variance_terms, "_ci95_low"),
-                          paste0(variance_terms, "_ci95_high"))]) == 0),
-          all(is.na(rn[c("direct_pathway_share", "direct_pathway_share_ci95_low", "direct_pathway_share_ci95_high")])),
-          rn$prob_direct_gt_mediated == 0)
+run("uninformative_default", "--output-lbf", pheno="null", legacy=FALSE)
+for (prefix in c("uninformative", "uninformative_default")) {
+    rn <- read_out(prefix)
+    stopifnot(rn$n_active_b == 0, rn$gamma == 0, rn$gamma_var == 1e6,
+              rn$gamma_total_var == 1e6, nrow(read_out(prefix, ".cs")) == 0,
+              rn$fit_status == "no_exposure_signal", rn$converged == 1,
+              all(is.na(rn[c(report_cols, variance_cols)])))
+}
+for (exposure in c("X", "Y")) check_fit("uninformative_default", exposure, min_z = 6)
 
 # Orthogonal exposure noise and rho=0 isolate a purely direct outcome signal.
 table_out(data.frame(FID=0, IID=iid, X=null[,1], Y=null[,2] + G[,1]), "direct_only")
 run("direct_only", c("--fmmr-rho", "0"), pheno="direct_only")
 direct_only <- read_out("direct_only")
-stopifnot(direct_only$exposure_local_var == 0, direct_only$outcome_mediated_var == 0,
-          direct_only$outcome_cross_term == 0, direct_only$outcome_direct_var > 0,
-          direct_only$outcome_direct_var == direct_only$outcome_local_var,
-          direct_only$prob_direct_gt_mediated == 1, direct_only$direct_pathway_share == 1)
+stopifnot(direct_only$fit_status == "no_exposure_signal", direct_only$n_active_b == 0, direct_only$n_cs_a >= 1,
+          direct_only$gamma == 0, direct_only$gamma_var == 1e6,
+          all(is.na(direct_only[c(report_cols, variance_cols)])))
 reverse_only <- read_out("direct_only", exposure="Y")
-stopifnot(reverse_only$outcome_direct_var == 0, reverse_only$exposure_local_var > 0,
+stopifnot(reverse_only$fit_status == "converged",
+          reverse_only$outcome_direct_var == 0, reverse_only$exposure_local_var > 0,
           reverse_only$prob_direct_gt_mediated == 0, reverse_only$direct_pathway_share == 0)
+
+# Outcome-only signal with correlated traits: z_x is 0 up to roundoff and rho is about
+# 0.5. No start may fit an exposure effect (a start that updates the exposure before
+# the direct effects does), and the slope keeps exactly its prior.
+table_out(data.frame(FID=0, IID=iid, X=null[,1], Y=.6*null[,1] + null[,2] + G[,1]), "outcome_only")
+for (start in c("both", "ratio", "zero", "reference")) {
+    prefix <- paste0("outcome_only_", start)
+    run(prefix, c("--fmmr-start", start, "--fmmr-direction", "forward", "--output-lbf"),
+        pheno="outcome_only", legacy=FALSE)
+    oo <- read_out(prefix)
+    stopifnot(abs(oo$rho) > .3, abs(oo$lead_z_x) < 1e-6, oo$fit_status == "no_exposure_signal",
+              oo$n_active_b == 0, oo$n_cs_a >= 1, oo$gamma == 0, oo$gamma_var == 1e6, oo$converged == 1,
+              all(is.na(oo[c(report_cols, variance_cols)])),
+              oo$start == if (start == "both") "ratio" else start,
+              all(read_out(prefix, ".snp")$pip_b == 0))
+    if (start == "both") stopifnot(oo$gamma_alt == 0, oo$converged_alt == 1)
+    else stopifnot(is.na(oo$gamma_alt), is.na(oo$elbo_alt), is.na(oo$converged_alt))
+    check_fit(prefix, "X", min_z = 6)
+}
 run("empty", "--output-lbf", first=100, last=101)
 for (tab in tables) stopifnot(nrow(read_out("empty", tab, NULL)) == 0)
 run("singleton", c("--fmmr-max-iter", "1"), last=1)
-stopifnot(nrow(read_out("singleton", ".snp")) == 1, read_out("singleton")$converged == 0)
+single_row <- read_out("singleton")
+stopifnot(nrow(read_out("singleton", ".snp")) == 1, single_row$converged == 0, single_row$fit_status == "max_iter",
+          single_row$niter == 1, is.finite(single_row$gamma), is.finite(single_row$gamma_total_var),
+          all(is.na(single_row[c(report_cols, variance_cols)])))
 
 # Both the variant and CS tables carry the true allele denominator and sample
 # counts on the analyzed individuals, before missing genotypes are imputed.
@@ -353,6 +487,20 @@ stopifnot(all(is.na(unequal[unequal$signal_type == "exposure_effect", paste0("lb
           all(is.finite(as.matrix(unequal[unequal$signal_type == "direct_outcome_effect", paste0("lbf.L",1:5)]))))
 run("bad", c("--fmmr-rho", "1"), ok=FALSE)
 run("bad_direction", c("--fmmr-direction", "invalid"), ok=FALSE)
+# A bad value of an FMMR option stops the run before any output file is opened, and
+# the message names the option.
+for (bad in list(c("--fmmr-start", "susie"), c("--fmmr-gamma-tol", "-1"), c("--fmmr-min-exposure-z", "-1"))) {
+    prefix <- paste0("bad", gsub("-", "_", bad[1]))
+    run(prefix, bad, ok=FALSE, legacy=FALSE)
+    stopifnot(any(grepl(bad[1], readLines(paste0(prefix, ".log")), fixed = TRUE)),
+              !length(list.files(pattern = paste0("^", prefix, "\\..*gz$"))))
+}
+# FMMR options without --fmmr are reported and ignored.
+run_twotraits(exe, "no_fmmr", c("--pgen", "sim.bed", "--psam", "sim.psam", "--pivar", "idx.gz", "--pheno", "pheno",
+                                "--cov", "cov", "--region", "1:1-5", "--trait1", "X", "--trait2", "Y",
+                                "--fmmr-start", "ratio", "--fmmr-max-iter", "5"))
+stopifnot(any(grepl("--fmmr-start, --fmmr-max-iter given without --fmmr", readLines("no_fmmr.log"), fixed = TRUE)),
+          !file.exists("no_fmmr.fmmr.tsv.gz"))
 table_out(data.frame(FID=0, IID=iid, X=x, Y=x), "duplicate")
 run("collinear", pheno="duplicate", ok=FALSE)
 
@@ -360,9 +508,13 @@ run("collinear", pheno="duplicate", ok=FALSE)
 # effect posteriors and the conditional outcome effect through the exposure.
 # Negative rho in this fixture produces signed cancellation between pathways.
 draw_count <- 15000
-run("variance_check", c("--fmmr-direction", "forward", "--fmmr-rho", "-0.3",
-                       "--fmmr-max-iter", "1", "--fmmr-samples", draw_count), last=1)
+# The variance summaries are NA unless the fit converged, and at the optimum the direct
+# effect is gone. A loose ELBO tolerance stops the fit after two sweeps as converged,
+# with both families active.
+run("variance_check", c("--fmmr-direction", "forward", "--fmmr-rho", "-0.3", "--fmmr-tol", "1e9",
+                       "--fmmr-samples", draw_count), last=1)
 locus <- read_out("variance_check")
+stopifnot(locus$niter == 2, locus$fit_status == "converged")
 members <- read_out("variance_check", ".cs")
 stopifnot(identical(members$component, c("b", "a")), all(members$alpha == 1))
 set.seed(3961)

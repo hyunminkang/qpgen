@@ -228,7 +228,8 @@ Because a single effect shares one residual and one softmax across all variants,
 would contaminate the whole fit rather than just its own coefficient. `region-assoc` therefore
 zeroes out (and reports in the log) any variant column that is non-finite, monomorphic in the
 analyzed samples, or fully explained by the covariates after residualization. Such variants get
-zero prior weight, so their `alpha` and `pip` are 0, and the remaining variants are fit normally.
+zero prior weight, so their `alpha` and `pip` are 0 in the fit (the LBF file writes `NA` for them), and the
+remaining variants are fit normally.
 They still appear in the marginal association output.
 
 ## Covariate handling
@@ -352,9 +353,12 @@ in the region, whether or not it belongs to a credible set.
 * `region` : Analyzed region, formatted as `CHROM_BEG_END`
 * `n_region_vars` : Number of variants analyzed in this region (identical on every row of the file)
 * `af` : Alternative allele frequency
-* `pip` : Marginal posterior inclusion probability
+* `pip` : Marginal posterior inclusion probability; `NA` for a variant that could not be used in the fit (for example a constant genotype or a variant collinear with the covariates)
 * `theta` : Posterior mean unmappable effect on the standardized-genotype scale (equivalent to `susieR`'s `fit$theta`). **Present only with `--unmappable-effects inf` or `ash`.**
-* `lbf.L1` ... `lbf.L[L]` : Log Bayes factor of this variant under each single effect, where `L` is `min(--susie-L, number of variants)`
+* `lbf.L1` ... `lbf.L[L]` : Log Bayes factor of this variant under each single effect. `L` is always `--susie-L`, so the column count does not depend on the region. A column is `NA` for an effect that was not fitted (when the region has fewer usable variants than `--susie-L`) and on every row of an unusable variant.
+
+!!! note "Format change"
+    Earlier versions wrote `min(--susie-L, number of variants)` LBF columns and `pip` 0 for unusable variants. Readers that assumed either should be updated.
 
 ### `[out_prefix].suff.bin.gz` and `[out_prefix].rss.bin.gz` --- summary-data export for susieR
 

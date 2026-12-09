@@ -493,13 +493,12 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
             hprintf(wcs, "#trait\tvariant\tpip\tcs_id\talpha\tregion\tn_region_vars\tcs_size\tcs_lbf\tvar_lbf\tmu\tmu2\taf\tn\tbeta\tse\tlog10p\n");
 
             // optional per-variant LBF output: one row per variant, one column per single effect
-            const int32_t L_eff = std::max(1, std::min(susie_L, n_vars));
+            // (always --susie-L lbf columns; see susie::lbf_values)
             if ( wlbf ) {
                 hprintf(wlbf, "#trait\tvariant\tregion\tn_region_vars\taf\tpip");
                 // inf/ash: report per-variant unmappable-effect posterior mean
                 if ( has_theta ) hprintf(wlbf, "\ttheta");
-                for(int32_t l = 0; l < L_eff; ++l) hprintf(wlbf, "\tlbf.L%d", l + 1);
-                hprintf(wlbf, "\n");
+                hprintf(wlbf, "%s\n", susie::lbf_header(susie_L).c_str());
             }
 
             notice("Running SuSiE fine-mapping for %d phenotype(s) over %d variants", n_pheno, n_vars);
@@ -561,21 +560,20 @@ int32_t cmd_region_assoc(int32_t argc, char **argv)
 
                 // per-variant LBF for every variant (optional)
                 if ( output_lbf ) {
-                    const int32_t Lrows = (int32_t)res.fit.lbf_variable.rows();
                     for(int32_t j = 0; j < n_vars; ++j) {
                         const cpra_t& cpra = input.geno_chunk.v_cpra[j];
                         const var_cnt_t& vcnt = input.geno_chunk.var_cnts[j];
                         const double af = (double)vcnt.ac / (double)vcnt.an;
                         // marginal PIP = 1 - prod_l(1 - alpha_lj), reported for every
                         // variant regardless of credible-set membership
-                        hprintf(wlbf, "%s\t%s\t%s\t%d\t%.6g\t%.6g", trait.c_str(), cpra.to_string().c_str(), region_str.c_str(), n_vars, af, res.fit.pip(j));
+                        // a variant unusable in the design has NA pip and lbf
+                        const bool usable = col_scale(j) > 0;
+                        hprintf(wlbf, "%s\t%s\t%s\t%d\t%.6g", trait.c_str(), cpra.to_string().c_str(), region_str.c_str(), n_vars, af);
+                        if ( usable ) hprintf(wlbf, "\t%.6g", res.fit.pip(j));
+                        else hprintf(wlbf, "\tNA");
                         // inf/ash: unmappable-effect posterior mean (standardized-X scale, like susieR fit$theta)
                         if ( has_theta ) hprintf(wlbf, "\t%.6g", (j < (int32_t)res.fit.theta.size()) ? res.fit.theta(j) : 0.0);
-                        for(int32_t l = 0; l < L_eff; ++l) {
-                            const double v = (l < Lrows) ? res.fit.lbf_variable(l, j) : 0.0;
-                            hprintf(wlbf, "\t%.6g", v);
-                        }
-                        hprintf(wlbf, "\n");
+                        hprintf(wlbf, "%s\n", susie::lbf_values(res.fit, j, susie_L, usable).c_str());
                     }
                 }
             }

@@ -1,11 +1,14 @@
 # Rscript --vanilla tests/mvsusie.R bin/qpgentools [--reference]
-# The optional oracle is mvsusieR 0.0.3.0518 (published commit 9f28916).
-args <- commandArgs(TRUE)
-exe <- normalizePath(args[1], mustWork = TRUE)
-use_reference <- "--reference" %in% args
-work <- tempfile("mvsusie-test-")
-dir.create(work)
-setwd(work)
+# --reference compares with mvsusieR: exactly with 0.0.3.0518 (published commit
+# 9f28916), loosely with >= 0.3. QPGEN_TEST_RLIB selects the R library.
+source(file.path(dirname(normalizePath(sub("^--file=", "",
+    grep("^--file=", commandArgs(FALSE), value = TRUE)[1]))), "testlib", "fixture.R"))
+source(file.path(qp_tests_dir(), "testlib", "mvsusie_ref.R"))
+a <- test_args()
+exe <- a$exe
+use_reference <- a$reference
+need_tool("bgzip", "tabix")
+test_workdir("mvsusie-test-")
 set.seed(93782)
 n <- 600
 p <- 18
@@ -26,39 +29,19 @@ gr <- qr.resid(dsg,G[keep,])
 yr <- qr.resid(dsg,cbind(x[keep],y[keep]))
 trait_sd <- apply(yr,2,sd)
 Y <- scale(yr)
-tab <- function(data,path) write.table(data,path,quote=FALSE,sep="\t",row.names=FALSE)
+tab <- write_table
 phenos <- function(x,y,path) tab(data.frame(FID=0,IID=iid,X=x,Y=y),path)
 phenos(x,y,"pheno")
 tab(data.frame(FID=0,IID=iid,C=covar),"cov")
-writeLines(c("#FID\tIID",paste(0,iid,sep="\t")),"sim.psam")
-pack <- function(g) as.raw(drop(c(1,4,16,64) %*% matrix(c(3,2,0)[g+1],4)))
-writeBin(c(as.raw(c(108,27,1)), as.raw(apply(cbind(G,0L),2,pack))),"sim.bed")
-index <- seq_len(p+1L)
-writeLines(c("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tINDEX",
-             paste(1,index,paste0("v",index),"A","C",".","PASS",".",index,sep="\t")),"idx")
-stopifnot(system2("bgzip",c("-c","idx"),stdout="idx.gz")==0,
-          system2("tabix",c("-s",1,"-b",2,"-e",2,"idx.gz"))==0)
+write_plink1(cbind(G,0L), iid=iid)
 
 run <- function(prefix,extra=character(),pheno="pheno",trait1="X",trait2="Y",ok=TRUE,
-                region=paste0("1:1-",p),L=5L) {
-    log <- paste0(prefix,".log")
-    s <- system2(exe,c("region-assoc-twotraits","--pgen","sim.bed","--psam","sim.psam",
+                region=paste0("1:1-",p),L=5L)
+    run_twotraits(exe,prefix,c("--pgen","sim.bed","--psam","sim.psam",
         "--pivar","idx.gz","--pheno",pheno,"--cov","cov","--region",region,
         "--trait1",trait1,"--trait2",trait2,"--mvsusie","--susie-L",L,
-        "--susie-tol","1e-8","--out",prefix,extra),stdout=log,stderr=log)
-    if ((s==0) != ok) stop(paste(readLines(log),collapse="\n"))
-}
-read_tab <- function(prefix,suffix) {
-    r <- read.delim(paste0(prefix,".mvsusie.",suffix,".tsv.gz"),check.names=FALSE)
-    names(r)[1] <- sub("^#","",names(r)[1])
-    r
-}
-near <- function(x,y,tol=1e-7) {
-    stopifnot(length(x)==length(y), all(is.finite(x)), all(is.finite(y)))
-    err <- max(abs(x-y))
-    if(err>tol) stop(sprintf("%s vs %s: max abs diff %.10g > %.10g",
-                             deparse(substitute(x)),deparse(substitute(y)),err,tol))
-}
+        "--susie-tol","1e-8",extra),ok=ok)
+read_tab <- function(prefix,suffix) read_out(prefix,paste0(".mvsusie.",suffix,".tsv.gz"))
 run("base","--output-lbf")
 s <- read_tab("base","signals")
 v <- read_tab("base","snp")
@@ -147,10 +130,70 @@ for (j in c(p+1L,100L)) {
                         function(name)nrow(read_tab("empty",name))==0,logical(1))))
 }
 
+# Package-free R reference (tests/testlib/mvsusie_ref.R) for the fitted numbers.
+check_mvs <- function(prefix, f, tol=1e-8) {
+    sig <- read_tab(prefix,"signals")
+    snp <- read_tab(prefix,"snp")
+    ix <- which(sig$status!="inactive")
+    stopifnot(sig$niter[1]==f$niter, sig$converged[1]==f$converged, length(ix)==sum(f$V>1e-9))
+    near(sig$prior_variance,f$V,tol)
+    near(sig$component_lbf[ix],f$lbf[ix],1e-6)
+    near(sig$elbo[1],tail(f$elbo,1),1e-6)
+    near(c(sig$lfsr_trait1[ix],sig$lfsr_trait2[ix]),c(f$lfsr[ix,]),tol)
+    near(unlist(sig[ix,paste0("p_pattern.",colnames(f$pattern))]),c(f$pattern[ix,]),tol)
+    near(snp$pip_any,f$pip_any,tol)
+    near(snp$pip_trait1,f$pip_trait1,tol)
+    near(snp$pip_trait2,f$pip_trait2,tol)
+    near(snp$pip_both_traits,f$pip_both,tol)
+    near(snp$mean_beta_trait1,f$mean_beta[,1],tol)
+    near(snp$mean_beta_trait2,f$mean_beta[,2],tol)
+}
+suff <- mvs_suff(gr, yr)
+check_mvs("base", mvs_fit(suff, L=5, tol=1e-8))
+custom_prior <- mvs_patterns(custom)
+check_mvs("custom", mvs_fit(suff, custom_prior$U, custom_prior$w, Sigma=matrix(c(1,-.2,-.2,1),2), L=5, tol=1e-8))
+# The same joint fit with a preceding SuSiE fit (shared design) and without.
+run("with_susie",c("--susie","--output-lbf"))
+for (suffix in c("signals","snp","cs","lbf")) {
+    alone <- read_tab("base",suffix); joint <- read_tab("with_susie",suffix)
+    num <- vapply(alone, is.numeric, logical(1))
+    stopifnot(identical(alone[!num], joint[!num]), isTRUE(all.equal(alone[num], joint[num], tolerance=1e-8)))
+}
+
+# Matrix-free path: p > n. Without X'X from another method the fit projects
+# through X; with FMMR it reuses the shared X'X. Both must agree with the R reference.
+local({
+    set.seed(3003)
+    n <- 300; p <- 400
+    G <- sim_geno(n, p, ar=0.9)
+    C <- rnorm(n)
+    x <- .5*C + .45*drop(scale(G[,50])) + .3*drop(scale(G[,300])) + rnorm(n)
+    y <- -.3*C + .4*drop(scale(G[,50])) + .35*drop(scale(G[,120])) + .4*rnorm(n)
+    ids <- write_plink1(G, prefix="wide", pivar="wide_idx")
+    tab(data.frame(FID=0,IID=ids,X=x,Y=y),"wide_pheno")
+    tab(data.frame(FID=0,IID=ids,C=C),"wide_cov")
+    args <- c("--pgen","wide.bed","--psam","wide.psam","--pivar","wide_idx.gz","--pheno","wide_pheno",
+              "--cov","wide_cov","--region",paste0("1:1-",p),"--trait1","X","--trait2","Y",
+              "--mvsusie","--susie-L",5,"--susie-tol","1e-8")
+    run_twotraits(exe,"wide",args)
+    run_twotraits(exe,"wide_gram",c(args,"--fmmr","--fmmr-direction","forward"))
+    dsg <- qr(cbind(1,C))
+    f <- mvs_fit(mvs_suff(qr.resid(dsg,G*1.0),qr.resid(dsg,cbind(x,y))), L=5, tol=1e-8)
+    stopifnot(sum(f$V>1e-9) >= 2)
+    check_mvs("wide", f)
+    check_mvs("wide_gram", f)
+})
+
 if (use_reference) {
-    stopifnot(requireNamespace("mvsusieR", quietly=TRUE),
-              packageVersion("mvsusieR")==package_version("0.0.3.0518"))
-    check_ref <- function(prefix,rho) {
+    version <- need("mvsusieR")
+    # Pin the published model on the qpgen side where later options change defaults.
+    legacy <- c(if (has_option(exe,"--mvsusie-residual")) c("--mvsusie-residual","total"),
+                if (has_option(exe,"--mvsusie-start")) c("--mvsusie-start","default"),
+                if (has_option(exe,"--mvsusie-pip-min-lbf")) c("--mvsusie-pip-min-lbf","0"))
+    exact <- version==package_version("0.0.3.0518")
+    if (!exact && version<package_version("0.3")) skip_test(sprintf("mvsusieR %s is neither 0.0.3.0518 nor >= 0.3",version))
+    cat(sprintf("mvsusieR %s: %s comparison\n",version,if (exact) "exact" else "loose (credible sets and signal LBF)"))
+    fit_ref <- function(prefix,rho) {
         patterns <- read_tab(prefix,"prior")
         active <- patterns$var_trait1>0 | patterns$var_trait2>0
         # The R constructor takes the null weight separately. Its null kernel
@@ -161,35 +204,61 @@ if (use_reference) {
         prior <- mvsusieR::create_mixture_prior(
             mixture_prior=list(matrices=us,weights=slabs$weight),
             null_weight=sum(patterns$weight[!active]))
-        ref <- mvsusieR::mvsusie(gr,Y,L=5,prior_variance=prior,residual_variance=matrix(c(1,rho,rho,1),2),
-                 estimate_residual_variance=FALSE,estimate_prior_variance=TRUE,estimate_prior_method="EM",
-                 max_iter=1000,tol=1e-8,verbosity=0)
+        common <- list(gr,Y,L=5,prior_variance=prior,residual_variance=matrix(c(1,rho,rho,1),2),
+                       estimate_residual_variance=FALSE,estimate_prior_variance=TRUE,estimate_prior_method="EM")
+        ref <- if (exact) do.call(mvsusieR::mvsusie,c(common,list(max_iter=1000,tol=1e-8,verbosity=0)))
+               else do.call(mvsusieR::mvsusie,c(common,list(estimate_prior_mixture_weights=FALSE,
+                                                            max_iter=1000,tol=1e-6,verbose=FALSE)))
+        list(ref=ref,slabs=slabs)
+    }
+    # >= 0.3 keeps tiny signals that 0.0.3.0518 prunes and stops on another
+    # objective: compare reported credible sets, paired in order, and their LBF.
+    check_loose <- function(prefix,rho) {
+        ref <- fit_ref(prefix,rho)$ref
+        sig <- read_tab(prefix,"signals")
+        members <- read_tab(prefix,"cs")
+        ix_q <- which(sig$status=="reported")
+        ix_r <- sort(as.integer(sub("^L","",names(ref$sets$cs))))
+        stopifnot(length(ix_q)==length(ix_r))
+        for (k in seq_along(ix_q)) {
+            mine <- sort(as.integer(sub("^1:([0-9]+):.*","\\1",members$variant[members$signal_id==ix_q[k]])))
+            stopifnot(identical(mine,sort(as.integer(ref$sets$cs[[paste0("L",ix_r[k])]]))))
+            near(sig$component_lbf[ix_q[k]],unname(ref$lbf[ix_r[k]]),1.0)
+        }
+        cat(sprintf("%s: %d credible sets match, max signal LBF difference %.3g\n",prefix,length(ix_q),
+                    if (length(ix_q)) max(abs(sig$component_lbf[ix_q]-ref$lbf[ix_r])) else 0))
+    }
+    check_ref <- function(prefix,rho) {
+        r <- fit_ref(prefix,rho)
+        ref <- r$ref; slabs <- r$slabs
         sig <- read_tab(prefix,"signals")
         snp <- read_tab(prefix,"snp")
         members <- read_tab(prefix,"cs")
         logbf <- read_tab(prefix,"lbf")
-        ix <- which(ref$V>1e-9)
-        stopifnot(identical(ix,which(sig$status!="inactive")))
-        near(sig$prior_variance,ref$V,2e-6)
+        # Pair signals in order: the k-th fitted R effect with the k-th active qpgen signal.
+        ix_r <- which(ref$V>1e-9)
+        ix_q <- which(sig$status!="inactive")
+        stopifnot(length(ix_r)==length(ix_q), all(sig$prior_variance[-ix_q]<=1e-9))
+        near(sig$prior_variance[ix_q],ref$V[ix_r],2e-6)
         near(unique(sig$elbo),tail(ref$elbo,1),2e-4)
         near(snp$mean_beta_trait1,ref$coef[-1,1]*trait_sd[1],2e-6)
         near(snp$mean_beta_trait2,ref$coef[-1,2]*trait_sd[2],2e-6)
         act <- rbind(c(FALSE,FALSE),as.matrix(slabs[,c("var_trait1","var_trait2")])>0)
-        q1 <- q2 <- q_any <- matrix(0,nrow=length(ix),ncol=p)
-        for (k in seq_along(ix)) {
-            l <- ix[k]
+        q1 <- q2 <- q_any <- matrix(0,nrow=length(ix_r),ncol=p)
+        for (k in seq_along(ix_r)) {
+            l <- ix_r[k]; lq <- ix_q[k]
             q <- ref$mixture_weights[l,,]*ref$alpha[l,]
             signal_prob <- colSums(q)
-            near(sig$p_null[l],signal_prob[1])
-            near(unlist(sig[l,paste0("p_pattern.",slabs$name)],use.names=FALSE),signal_prob[-1],1e-5)
-            near(sig$component_lbf[l],ref$lbf[l],5e-5)
-            near(c(sig$lfsr_trait1[l],sig$lfsr_trait2[l]),ref$single_effect_lfsr[l,],2e-5)
+            near(sig$p_null[lq],signal_prob[1])
+            near(unlist(sig[lq,paste0("p_pattern.",slabs$name)],use.names=FALSE),signal_prob[-1],1e-5)
+            near(sig$component_lbf[lq],ref$lbf[l],5e-5)
+            near(c(sig$lfsr_trait1[lq],sig$lfsr_trait2[lq]),ref$single_effect_lfsr[l,],2e-5)
             q1[k,] <- rowSums(q[,act[,1],drop=FALSE]); q2[k,] <- rowSums(q[,act[,2],drop=FALSE])
             q_any[k,] <- rowSums(q[,-1,drop=FALSE])
             # The joint weights determine the assignment BF up to its signal normalizer.
             j <- which(ref$alpha[l,]>1e-10)
-            near(logbf[[paste0("lbf.L",l)]][j],log(ref$alpha[l,j]*p)+ref$lbf[l],5e-5)
-            rows <- members[members$signal_id==l,]
+            near(logbf[[paste0("lbf.L",lq)]][j],log(ref$alpha[l,j]*p)+ref$lbf[l],5e-5)
+            rows <- members[members$signal_id==lq,]
             if (!nrow(rows)) next
             j <- match(rows$variant,snp$variant)
             near(rows$prob_given_active,q_any[k,j]/sum(q_any[k,]))
@@ -209,15 +278,17 @@ if (use_reference) {
         near(snp$pip_trait2,pip(q2))
         near(snp$pip_both_traits,pip(q1)+pip(q2)-pip(q_any))
         cat(sprintf("%s: %d active signals, %d R iterations, max trait 1 effect difference %.3g\n",
-                    prefix,length(ix),ref$niter,max(abs(snp$mean_beta_trait1-ref$coef[-1,1]*trait_sd[1]))))
+                    prefix,length(ix_r),ref$niter,max(abs(snp$mean_beta_trait1-ref$coef[-1,1]*trait_sd[1]))))
     }
-    check_ref("base",cor(Y)[1,2])
+    compare <- if (exact) check_ref else check_loose
+    run("ref_base",c("--output-lbf",legacy))
+    compare("ref_base",cor(Y)[1,2])
     # R's historical LBF conditions on activity if an explicit null is supplied.
     # Exercise exact agreement for the alternative non-null kernels here.
     candidate <- custom[-1,]
     candidate$weight <- candidate$weight/sum(candidate$weight)
     tab(candidate,"custom_slabs.tsv")
-    run("custom_slabs",c("--mvsusie-prior","custom_slabs.tsv","--mvsusie-residual-corr","-0.2","--output-lbf"))
-    check_ref("custom_slabs",-.2)
+    run("custom_slabs",c("--mvsusie-prior","custom_slabs.tsv","--mvsusie-residual-corr","-0.2","--output-lbf",legacy))
+    compare("custom_slabs",-.2)
 }
 cat("mvSuSiE checks passed\n")

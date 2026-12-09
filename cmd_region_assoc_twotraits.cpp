@@ -8,7 +8,8 @@
 //   --susie   : SuSiE fine-mapping of each trait (standard SuSiE only)
 //   --mvsusie : a single joint fit of the paired traits with a fixed mixture prior
 //   --coloc   : coloc.susie colocalization on top of the two SuSiE fits
-//               (requires --susie)
+//               (requires --susie), with coloc.abf's single-signal Bayes factors
+//               for a trait without a credible set
 //
 // The colocalization follows coloc::coloc.susie / coloc::coloc.bf_bf of the R
 // package coloc:
@@ -38,6 +39,7 @@
 #include "Eigen/Dense"
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <limits>
 #include <string>
 #include <vector>
@@ -68,6 +70,8 @@ double coloc_logdiff(double x, double y) {
 
 struct ColocPairResult {
     double pp[5];                   // PP.H0 .. PP.H4
+    // prior-free log sums: PP is proportional to 1, p1 e^H1, p2 e^H2, p1 p2 e^H3, p12 e^H4
+    double lsum[4];                 // lsum.H1 .. lsum.H4
     std::vector<double> snp_pp_h4;  // per-variant P(variant is the shared causal variant | H4)
     int32_t hit1, hit2;             // index (into the lbf vectors) of the largest lbf of each trait
 };
@@ -84,15 +88,19 @@ ColocPairResult coloc_bf_pair(const std::vector<double>& l1, const std::vector<d
     const double ls2 = coloc_logsum(l2);
     const double ls12 = coloc_logsum(lsum);
 
+    ColocPairResult res;
+    res.lsum[0] = ls1;
+    res.lsum[1] = ls2;
+    res.lsum[2] = coloc_logdiff(ls1 + ls2, ls12);
+    res.lsum[3] = ls12;
     double labf[5];
     labf[0] = 0.0;
-    labf[1] = std::log(p1) + ls1;
-    labf[2] = std::log(p2) + ls2;
-    labf[3] = std::log(p1) + std::log(p2) + coloc_logdiff(ls1 + ls2, ls12);
-    labf[4] = std::log(p12) + ls12;
+    labf[1] = std::log(p1) + res.lsum[0];
+    labf[2] = std::log(p2) + res.lsum[1];
+    labf[3] = std::log(p1) + std::log(p2) + res.lsum[2];
+    labf[4] = std::log(p12) + res.lsum[3];
     const double denom = coloc_logsum(std::vector<double>(labf, labf + 5));
 
-    ColocPairResult res;
     for(int32_t h = 0; h < 5; ++h) res.pp[h] = std::exp(labf[h] - denom);
     res.snp_pp_h4.resize(m);
     for(size_t i = 0; i < m; ++i) res.snp_pp_h4[i] = std::exp(lsum[i] - ls12);
@@ -100,6 +108,26 @@ ColocPairResult coloc_bf_pair(const std::vector<double>& l1, const std::vector<d
     res.hit2 = (int32_t)(std::max_element(l2.begin(), l2.end()) - l2.begin());
     return res;
 }
+
+// %.<digits>g, with NA for NaN and Inf / -Inf as R reads them
+std::string fmt_num(double v, int digits = 6) {
+    if ( std::isnan(v) ) return "NA";
+    if ( std::isinf(v) ) return v > 0 ? "Inf" : "-Inf";
+    char buf[40];
+    snprintf(buf, sizeof(buf), "%.*g", digits, v);
+    return buf;
+}
+
+const char* const SUSIE_CS_HEADER =
+    "#trait\tvariant\tpip\tcs_id\talpha\tregion\tn_region_vars\tcs_size\tcs_lbf\tvar_lbf\tmu\tmu2\taf\tn\tbeta\tse\tlog10p\n";
+const char* const SUSIE_LBF_HEADER = "#trait\tvariant\tregion\tn_region_vars\taf\tpip"; // + L lbf columns
+const char* const SUSIE_EFFECTS_HEADER =
+    "#trait\tregion\tn\tn_region_vars\tn_usable\tsignal_id\tstatus\tcs_id\tprior_variance\teffect_lbf\tlead_variant\tlead_alpha"
+    "\tcandidate_set_size\tcoverage\tmin_abs_ld\tduplicate_of\tniter\tconverged\telbo\tsigma2\tvar_y\tresidual_mode\tn_active\tn_cs\n";
+const char* const COLOC_HEADER =
+    "#trait1\ttrait2\tregion\tnsnps\tcs1\tcs2\tidx1\tidx2\thit1\thit2\tcs1_size\tcs2_size\tn_shared\tPP.H0\tPP.H1\tPP.H2\tPP.H3\tPP.H4"
+    "\tmethod\tstatus\tn_cs1\tn_cs2\tp1\tp2\tp12\tlsum.H1\tlsum.H2\tlsum.H3\tlsum.H4\tprior_odds.H4_H3\tprior_odds.H4_H1\n";
+const char* const COLOC_SNP_HEADER = "#variant\tmethod\tcs1\tcs2\tidx1\tidx2\tlbf1\tlbf2\tSNP.PP.H4\n";
 
 } // namespace
 
@@ -145,11 +173,12 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     // SuSiE fine-mapping options (standard SuSiE only)
     bool run_susie = false;
     int32_t susie_L = 10;
-    int32_t susie_max_iter = 100;
+    int32_t susie_max_iter = 1000;
     double susie_coverage = 0.95;
     double susie_min_abs_corr = 0.5;
-    double susie_tol = 1e-3;
+    double susie_tol = 1e-4;
     bool susie_no_standardize = false;
+    std::string susie_residual = "estimate"; // estimate, or total = fixed at var(y)
     bool output_lbf = false; // also write per-variant log Bayes factors
 
     bool do_mvsusie = false;
@@ -161,6 +190,7 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     bool do_fmmr = false;
     fmmr::Options fmmr_opt;
     std::string fmmr_direction = "both";
+    std::string fmmr_start = "both";
     std::string fmmr_rho_arg;
     double fmmr_rho = std::numeric_limits<double>::quiet_NaN();
 
@@ -169,11 +199,14 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     double coloc_p1 = 1e-4;   // prior P(variant causal for trait 1 only)
     double coloc_p2 = 1e-4;   // prior P(variant causal for trait 2 only)
     double coloc_p12 = 5e-6;  // prior P(variant causal for both traits)
+    std::string coloc_abf = "fallback"; // single-signal ABF rows: fallback, always or never
+    double coloc_abf_prior_sd = 0.15;   // prior SD of the per-allele effect, in units of the trait SD
 
     // suffix for the output files
     std::string assoc_suffix = ".assoc.tsv.gz";
     std::string susie_cs_suffix = ".susie.cs.tsv.gz";
     std::string susie_lbf_suffix = ".susie.lbf.tsv.gz";
+    std::string susie_effects_suffix = ".susie.effects.tsv.gz";
     std::string coloc_suffix = ".coloc.tsv.gz";
     std::string coloc_snp_suffix = ".coloc.snp.tsv.gz";
 
@@ -216,8 +249,9 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     LONG_STRING_PARAM("assoc-suffix", &assoc_suffix, "Suffix for the association output file (default: '.assoc.tsv.gz')")
     LONG_STRING_PARAM("susie-cs-suffix", &susie_cs_suffix, "Suffix for the SuSiE credible set output file (default: '.susie.cs.tsv.gz')")
     LONG_STRING_PARAM("susie-lbf-suffix", &susie_lbf_suffix, "Suffix for the SuSiE log Bayes factor output file (default: '.susie.lbf.tsv.gz')")
-    LONG_STRING_PARAM("coloc-suffix", &coloc_suffix, "Suffix for the coloc summary output file, one row per pair of credible sets (default: '.coloc.tsv.gz')")
-    LONG_STRING_PARAM("coloc-snp-suffix", &coloc_snp_suffix, "Suffix for the per-variant coloc output file (SNP.PP.H4 of every pair of credible sets) (default: '.coloc.snp.tsv.gz')")
+    LONG_STRING_PARAM("susie-effects-suffix", &susie_effects_suffix, "Suffix for the SuSiE per-effect output file, one row per trait and single effect with the fit summary (default: '.susie.effects.tsv.gz')")
+    LONG_STRING_PARAM("coloc-suffix", &coloc_suffix, "Suffix for the coloc summary output file, one row per tested pair (default: '.coloc.tsv.gz')")
+    LONG_STRING_PARAM("coloc-snp-suffix", &coloc_snp_suffix, "Suffix for the per-variant coloc output file, long format: one row per coloc row and variant (default: '.coloc.snp.tsv.gz')")
 
     LONG_PARAM_GROUP("Auxiliary options", NULL)
     LONG_INT_PARAM("jump-thres-bp", &jump_thres_bp, "Jump threshold in base pairs for the variant index (default: 1000000)")
@@ -233,11 +267,12 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     LONG_PARAM_GROUP("SuSiE fine-mapping options", NULL)
     LONG_PARAM("susie", &run_susie, "Run SuSiE fine-mapping for each of the two traits in the region")
     LONG_INT_PARAM("susie-L", &susie_L, "Maximum number of single effects per independent fit or per joint mvSuSiE fit (default: 10)")
-    LONG_INT_PARAM("susie-max-iter", &susie_max_iter, "Maximum number of IBSS iterations (default: 100)")
+    LONG_INT_PARAM("susie-max-iter", &susie_max_iter, "Maximum number of IBSS iterations of the independent SuSiE fits (default: 1000)")
     LONG_DOUBLE_PARAM("susie-coverage", &susie_coverage, "Target coverage of credible sets (default: 0.95)")
     LONG_DOUBLE_PARAM("susie-min-abs-corr", &susie_min_abs_corr, "Minimum absolute correlation (purity) required to report a credible set (default: 0.5)")
-    LONG_DOUBLE_PARAM("susie-tol", &susie_tol, "Convergence tolerance for the SuSiE objective (default: 1e-3)")
+    LONG_DOUBLE_PARAM("susie-tol", &susie_tol, "Convergence tolerance: absolute change in the ELBO between sweeps, for SuSiE and mvSuSiE (default: 1e-4)")
     LONG_PARAM("susie-no-standardize", &susie_no_standardize, "Use original genotype units in independent SuSiE fits; mvSuSiE uses standardized genotypes")
+    LONG_STRING_PARAM("susie-residual", &susie_residual, "Residual variance of the independent SuSiE fits: estimate (default), or total = fixed at the sample variance of the adjusted trait")
     LONG_PARAM("output-lbf", &output_lbf, "Also write per-variant log Bayes factors (one column per single effect) for SuSiE, mvSuSiE or FinemappingMR")
 
     LONG_PARAM_GROUP("Paired multivariate SuSiE options", NULL)
@@ -247,10 +282,12 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     LONG_INT_PARAM("mvsusie-max-iter", &mv_options.max_iter, "Maximum number of joint IBSS sweeps (default: 1000); uses --susie-L, --susie-tol, --susie-coverage and --susie-min-abs-corr")
 
     LONG_PARAM_GROUP("Colocalization options", NULL)
-    LONG_PARAM("coloc", &run_coloc, "Run coloc.susie colocalization of the two traits for every pair of SuSiE credible sets (requires --susie)")
+    LONG_PARAM("coloc", &run_coloc, "Run coloc colocalization of the two traits: coloc.susie for every pair of SuSiE credible sets, and coloc.abf's single-signal Bayes factors as set by --coloc-abf (requires --susie)")
     LONG_DOUBLE_PARAM("coloc-p1", &coloc_p1, "Prior probability that a variant is causal for trait 1 only (default: 1e-4)")
     LONG_DOUBLE_PARAM("coloc-p2", &coloc_p2, "Prior probability that a variant is causal for trait 2 only (default: 1e-4)")
-    LONG_DOUBLE_PARAM("coloc-p12", &coloc_p12, "Prior probability that a variant is causal for both traits (default: 5e-6)")
+    LONG_DOUBLE_PARAM("coloc-p12", &coloc_p12, "Prior probability that a variant is causal for both traits, used for every row (default: 5e-6)")
+    LONG_STRING_PARAM("coloc-abf", &coloc_abf, "Single-signal ABF rows (as coloc.abf, from Wald statistics): fallback (default; only when a trait has no credible set), always, or never")
+    LONG_DOUBLE_PARAM("coloc-abf-prior-sd", &coloc_abf_prior_sd, "Prior SD of the per-allele effect for the ABF, in units of the adjusted trait SD (default: 0.15)")
 
     LONG_PARAM_GROUP("Single-locus FinemappingMR options", NULL)
     LONG_PARAM("fmmr", &do_fmmr, "Fit the sample-overlap MR model in both directions by default")
@@ -258,8 +295,11 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     LONG_STRING_PARAM("fmmr-rho", &fmmr_rho_arg, "Overlap correlation (default: Pearson correlation of the two adjusted traits on complete cases)")
     LONG_INT_PARAM("fmmr-Lx", &fmmr_opt.Lx, "Maximum exposure effects (default: 10)")
     LONG_INT_PARAM("fmmr-Ly", &fmmr_opt.Ly, "Maximum direct outcome effects (default: 10)")
-    LONG_INT_PARAM("fmmr-max-iter", &fmmr_opt.max_iter, "Maximum number of full variational updates (default: 1000)")
+    LONG_STRING_PARAM("fmmr-start", &fmmr_start, "Start of the fit: both (default; ratio and zero, the higher ELBO is kept), ratio (exposure effects from an exposure-only pass, slope from the model's ratio update), zero (the same exposure effects, slope 0), or reference (all at zero, as the R package)")
+    LONG_INT_PARAM("fmmr-max-iter", &fmmr_opt.max_iter, "Maximum number of full variational updates (default: 10000)")
     LONG_DOUBLE_PARAM("fmmr-tol", &fmmr_opt.tol, "Absolute tolerance on successive ELBO values (default: 1e-4)")
+    LONG_DOUBLE_PARAM("fmmr-gamma-tol", &fmmr_opt.gamma_tol, "Also require the slope to change by at most this many posterior SDs in a sweep, with an extrapolated remaining change of at most 0.05 SD; 0 uses the ELBO rule alone, as the R package (default: 1e-3)")
+    LONG_DOUBLE_PARAM("fmmr-min-exposure-z", &fmmr_opt.min_exposure_z, "Report the slope as NA (fit_status weak_exposure) when the largest |z| of the exposure is below this value; 0 disables (default: 6)")
     LONG_INT_PARAM("fmmr-samples", &fmmr_opt.samples, "Posterior draws for MR slope uncertainty and local genetic variance summaries (default: 1000)")
     LONG_INT_PARAM("fmmr-seed", &fmmr_opt.seed, "Non-negative seed for the posterior draws (default: 1)")
     END_LONG_PARAMS();
@@ -267,6 +307,15 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     pl.Add(new longParams("Available Options", longParameters));
     pl.Read(argc, argv);
     pl.Status();
+    // true if the option was given on the command line, whatever its value
+    // (the parser also marks the exclusive neighbours of a given option)
+    auto given = [&longParameters](const char* name) {
+        for(const longParamList& e : longParameters) {
+            if ( e.desc && e.value && !strcmp(e.desc, name) ) return (bool)e.touched;
+        }
+        error("Internal error: given() called with unknown option --%s", name);
+        return false;
+    };
     const char table_delim = table_delimiter(space_delim);
     if ( !cat_cov_names.empty() && covf.empty() ) {
         error("--cat-cov-names requires --cov");
@@ -322,6 +371,15 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     if (do_fmmr) {
         if (fmmr_direction != "both" && fmmr_direction != "forward" && fmmr_direction != "reverse")
             error("--fmmr-direction must be both, forward, or reverse");
+        if (fmmr_start == "both") fmmr_opt.start = fmmr::Start::both;
+        else if (fmmr_start == "ratio") fmmr_opt.start = fmmr::Start::ratio;
+        else if (fmmr_start == "zero") fmmr_opt.start = fmmr::Start::zero;
+        else if (fmmr_start == "reference") fmmr_opt.start = fmmr::Start::reference;
+        else error("--fmmr-start must be both, ratio, zero, or reference (got '%s')", fmmr_start.c_str());
+        if (!(std::isfinite(fmmr_opt.gamma_tol) && fmmr_opt.gamma_tol >= 0))
+            error("--fmmr-gamma-tol must be a finite number >= 0 (got %g)", fmmr_opt.gamma_tol);
+        if (!(std::isfinite(fmmr_opt.min_exposure_z) && fmmr_opt.min_exposure_z >= 0))
+            error("--fmmr-min-exposure-z must be a finite number >= 0 (got %g)", fmmr_opt.min_exposure_z);
         fmmr_opt.output_lbf = output_lbf;
         if (fmmr_opt.Lx < 1 || fmmr_opt.Ly < 1 || fmmr_opt.max_iter < 1 || fmmr_opt.samples < 2 ||
             !(fmmr_opt.tol > 0 && std::isfinite(fmmr_opt.tol)) || fmmr_opt.seed < 0)
@@ -335,15 +393,48 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
                 error("--fmmr-rho must be a number strictly between -1 and 1");
         }
     }
-    if ( output_lbf && !run_susie && !do_fmmr && !do_mvsusie ) {
+    if (!do_fmmr) {
+        std::string ignored;
+        for (const char* name : {"fmmr-direction", "fmmr-rho", "fmmr-Lx", "fmmr-Ly", "fmmr-start", "fmmr-max-iter",
+                                 "fmmr-tol", "fmmr-gamma-tol", "fmmr-min-exposure-z", "fmmr-samples", "fmmr-seed"})
+            if (given(name)) ignored += std::string(ignored.empty() ? "--" : ", --") + name;
+        if (!ignored.empty()) warning("%s given without --fmmr and will be ignored", ignored.c_str());
+    }
+    if ( given("output-lbf") && !run_susie && !do_fmmr && !do_mvsusie ) {
         warning("--output-lbf requires --susie, --mvsusie or --fmmr and will be ignored");
     }
     if ( run_coloc && !run_susie ) {
         error("--coloc requires --susie (coloc.susie runs on top of the SuSiE fits)");
     }
+    if ( run_susie ) {
+        if ( susie_max_iter < 1 ) {
+            error("--susie-max-iter must be >= 1 (got %d)", susie_max_iter);
+        }
+        if ( !(std::isfinite(susie_tol) && susie_tol > 0) ) {
+            error("--susie-tol must be a finite number > 0 (got %g)", susie_tol);
+        }
+        if ( !(susie_coverage > 0 && susie_coverage <= 1) ) {
+            error("--susie-coverage must be in (0, 1] (got %g)", susie_coverage);
+        }
+        if ( !(susie_min_abs_corr >= 0 && susie_min_abs_corr <= 1) ) {
+            error("--susie-min-abs-corr must be in [0, 1] (got %g)", susie_min_abs_corr);
+        }
+    }
+    if ( run_susie && susie_residual != "estimate" && susie_residual != "total" ) {
+        error("--susie-residual must be estimate or total (got '%s')", susie_residual.c_str());
+    }
     if ( run_coloc ) {
         if ( !(coloc_p1 > 0 && coloc_p1 < 1) || !(coloc_p2 > 0 && coloc_p2 < 1) || !(coloc_p12 > 0 && coloc_p12 < 1) ) {
             error("--coloc-p1, --coloc-p2 and --coloc-p12 must be in (0, 1) (got %g, %g, %g)", coloc_p1, coloc_p2, coloc_p12);
+        }
+        if ( !(coloc_p1 + coloc_p2 + coloc_p12 < 1) ) {
+            error("--coloc-p1 + --coloc-p2 + --coloc-p12 must be below 1 (got %g)", coloc_p1 + coloc_p2 + coloc_p12);
+        }
+        if ( coloc_abf != "fallback" && coloc_abf != "always" && coloc_abf != "never" ) {
+            error("--coloc-abf must be fallback, always or never (got '%s')", coloc_abf.c_str());
+        }
+        if ( !(std::isfinite(coloc_abf_prior_sd) && coloc_abf_prior_sd > 0) ) {
+            error("--coloc-abf-prior-sd must be a finite number > 0 (got %g)", coloc_abf_prior_sd);
         }
     }
 
@@ -374,11 +465,13 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     // Open all requested outputs before reading the samples or genotypes.
     const std::string cs_path = outf + susie_cs_suffix;
     const std::string lbf_path = outf + susie_lbf_suffix;
+    const std::string effects_path = outf + susie_effects_suffix;
     const std::string coloc_path = outf + coloc_suffix;
     const std::string coloc_snp_path = outf + coloc_snp_suffix;
     htsFile* wf = open_text_output(outf + assoc_suffix);
     htsFile* wcs = run_susie ? open_text_output(cs_path) : nullptr;
     htsFile* wlbf = run_susie && output_lbf ? open_text_output(lbf_path) : nullptr;
+    htsFile* weff = run_susie ? open_text_output(effects_path) : nullptr;
     htsFile* wco = run_coloc ? open_text_output(coloc_path) : nullptr;
     htsFile* wsnp = run_coloc ? open_text_output(coloc_snp_path) : nullptr;
     fmmr::RegionOutputs fmmr_outputs{};
@@ -465,7 +558,7 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
     const Eigen::RowVectorXd y_sq_norms = Y.colwise().squaredNorm();
 
     // After --rint-after-adj or LOCO, the phenotype is not orthogonal to the covariates: the
-    // Wald test uses its residual sum of squares on [1, C], while SuSiE uses its y'y.
+    // Wald test and the fine-mapping methods use its residual on [1, C], the score test its y'y.
     Eigen::RowVectorXd y_rss;
     const bool use_y_rss = input.pheno_cov_rss(Y, y_rss);
     if ( use_y_rss ) {
@@ -473,7 +566,7 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
         for(Eigen::Index k = 0; k < Y.cols(); ++k) {
             if ( y_sq_norms(k) > 0 ) max_share = std::max(max_share, 1.0 - y_rss(k) / y_sq_norms(k));
         }
-        notice("The covariates explain at most %.3g%% of the transformed phenotypes' y'y (the Wald test uses the residual sum of squares; SuSiE uses y'y)",
+        notice("The covariates explain at most %.3g%% of the transformed phenotypes' y'y (the Wald test, SuSiE, mvSuSiE and FinemappingMR use the residual sum of squares; --score uses y'y)",
                100.0 * max_share);
     }
 
@@ -518,59 +611,54 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
         notice("Marginal associations written to %s%s", outf.c_str(), assoc_suffix.c_str());
     }
 
-    // ---- SuSiE fine-mapping of each trait (optional) ------------------------
+    // ---- Fine-mapping methods, in the order SuSiE, coloc, mvSuSiE, FinemappingMR ----
     const int32_t n_vars = input.geno_chunk.n_variants;
+    const int32_t n_usable = n_vars - design.n_unusable(); // variants with nonzero variance in the design
     std::vector<susie::SusieResult> susie_res; // [trait1, trait2]
     char region_buf[256];
     snprintf(region_buf, sizeof(region_buf), "%s_%d_%d", region_cbe.chrom.c_str(), region_cbe.beg1, region_cbe.end0);
     const std::string region_str(region_buf);
 
-    if (do_fmmr || do_mvsusie) {
-        // LOCO subtraction and post-adjustment RINT can reintroduce a covariate
-        // component. Use the same projection in the trait norms and rho as in G.
-        // X'Y already equals X'M_C Y because the genotype columns are residuals.
-        Eigen::MatrixXd projected_y;
-        if (input.pheno_transformed_after_cov && input.cov_resid) {
-            projected_y = Y;
-            input.cov_resid->residualize(projected_y);
-        }
-        const Eigen::MatrixXd& paired_y = projected_y.size() ? projected_y : Y;
-        if (do_fmmr) {
-            fmmr::run_region(design, paired_y, XtY_std, input.geno_chunk,
-                             rect_results, trait_names, region_str, fmmr_outputs, fmmr_opt, fmmr_direction,
-                             fmmr_rho, susie_coverage, susie_min_abs_corr);
-            fmmr_outputs.close(outf);
-        }
-        if (do_mvsusie) {
-            auto run_joint = [&](susie::SusieDesign& joint_design, const Eigen::MatrixXd& joint_xty) {
-                mvsusie::run_region(joint_design, paired_y, joint_xty, input.geno_chunk, rect_results,
-                                    trait_names, region_str, mv_outputs, mv_prior, mv_options,
-                                    susie_coverage, susie_min_abs_corr, mv_corr);
-            };
-            if (standardize_design) {
-                run_joint(design, XtY_std);
-            } else {
-                // Independent SuSiE requested original genotype units in this same invocation.
-                susie::SusieDesign joint_design(Eigen::MatrixXd(design.X()), true);
-                run_joint(joint_design, joint_design.crossprod(paired_y));
-            }
-            mv_outputs.close(outf);
-        }
+    // LOCO subtraction and post-adjustment RINT can reintroduce a covariate
+    // component. paired_y is the phenotype projected off the covariates, as G is;
+    // SuSiE is fitted on it, and mvSuSiE and FinemappingMR take their trait norms
+    // and correlation from it.
+    // X'Y already equals X'M_C Y because the genotype columns are residuals.
+    Eigen::MatrixXd projected_y;
+    if (input.pheno_transformed_after_cov && input.cov_resid) {
+        projected_y = Y;
+        input.cov_resid->residualize(projected_y);
+    }
+    const Eigen::MatrixXd& paired_y = projected_y.size() ? projected_y : Y;
+
+    // Build X'X once, before any method: FinemappingMR always needs it, SuSiE
+    // uses it when p <= n, and mvSuSiE (when it shares this design) picks up the
+    // cached matrix.
+    const bool mv_shares_design = do_mvsusie && standardize_design;
+    if ( n_usable > 0 && (do_fmmr || ((run_susie || (mv_shares_design && n_vars <= mvsusie::gram_max_p)) && n_vars <= n_samples)) ) {
+        notice("Building X'X once for the fine-mapping methods (%d x %d, %.2f GB)", n_vars, n_vars, 8.0 * n_vars * n_vars / 1e9);
+        design.XtX();
     }
 
-    if ( run_susie && n_vars == 0 ) {
+    // ---- SuSiE fine-mapping of each trait (optional) ------------------------
+    if ( run_susie && n_usable == 0 ) {
         // header-only outputs, so that the set of output files depends only on the options
-        notice("Skipping SuSiE%s: no variants loaded in the region; writing header-only output", run_coloc ? " and coloc" : "");
-        hprintf(wcs, "#trait\tvariant\tpip\tcs_id\talpha\tregion\tn_region_vars\tcs_size\tcs_lbf\tvar_lbf\tmu\tmu2\taf\tn\tbeta\tse\tlog10p\n");
+        if ( n_vars == 0 )
+            notice("Skipping SuSiE%s: no variants loaded in the region; writing header-only output", run_coloc ? " and coloc" : "");
+        else
+            notice("Skipping SuSiE%s: none of the %d loaded variants is usable; writing header-only output", run_coloc ? " and coloc" : "", n_vars);
+        hprintf(wcs, "%s", SUSIE_CS_HEADER);
         hts_close(wcs);
+        hprintf(weff, "%s", SUSIE_EFFECTS_HEADER);
+        hts_close(weff);
         if ( output_lbf ) {
-            hprintf(wlbf, "#trait\tvariant\tregion\tn_region_vars\taf\tpip\tlbf.L1\n");
+            hprintf(wlbf, "%s%s\n", SUSIE_LBF_HEADER, susie::lbf_header(susie_L).c_str());
             hts_close(wlbf);
         }
         if ( run_coloc ) {
-            hprintf(wco, "#trait1\ttrait2\tregion\tnsnps\tcs1\tcs2\tidx1\tidx2\thit1\thit2\tcs1_size\tcs2_size\tn_shared\tPP.H0\tPP.H1\tPP.H2\tPP.H3\tPP.H4\n");
+            hprintf(wco, "%s", COLOC_HEADER);
             hts_close(wco);
-            hprintf(wsnp, "#variant\tlbf1.max\tlbf2.max\n");
+            hprintf(wsnp, "%s", COLOC_SNP_HEADER);
             hts_close(wsnp);
         }
     }
@@ -580,27 +668,27 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
         sopt.max_iter = susie_max_iter;
         sopt.tol = susie_tol;
         sopt.standardize = !susie_no_standardize; // already applied by the shared design
+        sopt.estimate_residual_variance = (susie_residual == "estimate");
 
         // credible-set output: one row per variant that belongs to a credible set
-        hprintf(wcs, "#trait\tvariant\tpip\tcs_id\talpha\tregion\tn_region_vars\tcs_size\tcs_lbf\tvar_lbf\tmu\tmu2\taf\tn\tbeta\tse\tlog10p\n");
+        hprintf(wcs, "%s", SUSIE_CS_HEADER);
+        // per-effect output: one row per trait and single effect, with the fit summary
+        hprintf(weff, "%s", SUSIE_EFFECTS_HEADER);
+        // optional per-variant LBF output: one row per variant, --susie-L lbf columns
+        if ( output_lbf ) hprintf(wlbf, "%s%s\n", SUSIE_LBF_HEADER, susie::lbf_header(susie_L).c_str());
 
-        // optional per-variant LBF output: one row per variant, one column per single effect
-        const int32_t L_eff = std::max(1, std::min(susie_L, n_vars));
-        if ( output_lbf ) {
-            hprintf(wlbf, "#trait\tvariant\tregion\tn_region_vars\taf\tpip");
-            for(int32_t l = 0; l < L_eff; ++l) hprintf(wlbf, "\tlbf.L%d", l + 1);
-            hprintf(wlbf, "\n");
-        }
-
-        notice("Running SuSiE fine-mapping for traits %s and %s over %d variants", trait1.c_str(), trait2.c_str(), n_vars);
+        notice("Running SuSiE fine-mapping for traits %s and %s over %d variants (residual variance: %s)",
+               trait1.c_str(), trait2.c_str(), n_vars,
+               sopt.estimate_residual_variance ? "estimated" : "fixed at the variance of the adjusted trait");
         susie_res.reserve(n_traits);
         for(int32_t t = 0; t < n_traits; ++t) {
             const std::string& trait = trait_names[t];
             // trait-specific work only: the design (standardized X, X'X) is shared
-            susie_res.push_back(susie::fit_susie_trait(design, Y.col(t), XtY_std.col(t), sopt, susie_coverage, susie_min_abs_corr));
+            susie_res.push_back(susie::fit_susie_trait(design, paired_y.col(t), XtY_std.col(t), sopt, susie_coverage, susie_min_abs_corr));
             const susie::SusieResult& res = susie_res.back();
-            notice("SuSiE trait %s: %d credible set(s), niter=%d, converged=%d, sigma2=%.4g",
-                   trait.c_str(), (int)res.cs.size(), res.fit.niter, (int)res.fit.converged, res.fit.sigma2);
+            notice("SuSiE trait %s: %d credible set(s), niter=%d, converged=%d, sigma2=%.6g, elbo=%.6f",
+                   trait.c_str(), (int)res.cs.size(), res.fit.niter, (int)res.fit.converged, res.fit.sigma2,
+                   res.fit.elbo.empty() ? std::numeric_limits<double>::quiet_NaN() : res.fit.elbo.back());
             if ( !res.fit.converged )
                 warning("SuSiE did not converge for trait %s within %d iterations; consider increasing --susie-max-iter", trait.c_str(), susie_max_iter);
 
@@ -638,34 +726,70 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
                 }
             }
 
-            // per-variant LBF for every variant (optional)
+            // one row per single effect of the fit, with or without a credible set
+            {
+                const int32_t L_fit = (int32_t)res.fit.V.size();
+                int32_t n_active = 0;
+                for(int32_t l = 0; l < L_fit; ++l) n_active += ( res.fit.V(l) > res.fit.prior_tol );
+                std::vector<int32_t> cs_of(L_fit, 0); // 1-based cs_id of each effect, 0 = none
+                for(int32_t c = 0; c < (int32_t)res.cs.size(); ++c) cs_of[res.cs[c].effect_index] = c + 1;
+                const double var_y = n_samples > 1 ? paired_y.col(t).squaredNorm() / (n_samples - 1.0)
+                                                   : std::numeric_limits<double>::quiet_NaN();
+                const double elbo = res.fit.elbo.empty() ? std::numeric_limits<double>::quiet_NaN() : res.fit.elbo.back();
+                for(int32_t l = 0; l < L_fit; ++l) {
+                    const susie::CsDiagnostic& dg = res.diagnostics[l];
+                    const bool has_set = dg.lead_variant >= 0; // a candidate set was formed (active effect)
+                    hprintf(weff, "%s\t%s\t%d\t%d\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%s\t%s\t%s\t%s\t%d\t%d\n",
+                        trait.c_str(), region_str.c_str(), n_samples, n_vars, n_usable,
+                        l + 1,                                  // idx1 / idx2 of the coloc output
+                        dg.status,                              // inactive, low_purity, duplicate or reported
+                        cs_of[l] ? std::to_string(cs_of[l]).c_str() : "NA",
+                        fmt_num(res.fit.V(l), 8).c_str(),       // on the scale of the SuSiE design
+                        fmt_num(res.fit.lbf(l), 8).c_str(),
+                        has_set ? input.geno_chunk.v_cpra[dg.lead_variant].to_string().c_str() : "NA",
+                        has_set ? fmt_num(res.fit.alpha(l, dg.lead_variant)).c_str() : "NA",
+                        has_set ? std::to_string(dg.candidate_size).c_str() : "NA",
+                        fmt_num(dg.coverage).c_str(), fmt_num(dg.purity).c_str(),
+                        dg.duplicate_of >= 0 ? std::to_string(dg.duplicate_of + 1).c_str() : "NA",
+                        res.fit.niter, (int)res.fit.converged,
+                        fmt_num(elbo, 10).c_str(), fmt_num(res.fit.sigma2, 8).c_str(), fmt_num(var_y, 8).c_str(),
+                        susie_residual.c_str(), n_active, (int32_t)res.cs.size());
+                }
+            }
+
+            // per-variant LBF for every variant (optional); NA for a variant unusable in the design
             if ( output_lbf ) {
-                const int32_t Lrows = (int32_t)res.fit.lbf_variable.rows();
                 for(int32_t j = 0; j < n_vars; ++j) {
                     const cpra_t& cpra = input.geno_chunk.v_cpra[j];
                     const var_cnt_t& vcnt = input.geno_chunk.var_cnts[j];
                     const double af = (double)vcnt.ac / (double)vcnt.an;
-                    hprintf(wlbf, "%s\t%s\t%s\t%d\t%.6g\t%.6g", trait.c_str(), cpra.to_string().c_str(), region_str.c_str(), n_vars, af, res.fit.pip(j));
-                    for(int32_t l = 0; l < L_eff; ++l) {
-                        hprintf(wlbf, "\t%.6g", (l < Lrows) ? res.fit.lbf_variable(l, j) : 0.0);
-                    }
-                    hprintf(wlbf, "\n");
+                    const bool usable = col_scale(j) > 0;
+                    hprintf(wlbf, "%s\t%s\t%s\t%d\t%.6g\t%s%s\n", trait.c_str(), cpra.to_string().c_str(), region_str.c_str(), n_vars, af,
+                            usable ? fmt_num(res.fit.pip(j)).c_str() : "NA",
+                            susie::lbf_values(res.fit, j, susie_L, usable).c_str());
                 }
             }
         }
         hts_close(wcs);
+        hts_close(weff);
         if ( wlbf ) hts_close(wlbf);
         notice("SuSiE credible sets written to %s", cs_path.c_str());
+        notice("SuSiE per-effect summary written to %s", effects_path.c_str());
         if ( output_lbf ) notice("SuSiE per-variant LBF written to %s", lbf_path.c_str());
     }
 
-    // ---- coloc.susie (optional) ---------------------------------------------
-    // For every pair (credible set a of trait 1, credible set b of trait 2), the
-    // per-variant log Bayes factors of the two single effects defining the sets
-    // are combined as in coloc::coloc.bf_bf. Both traits are fine-mapped on the
-    // same variants, so coloc's variant-overlap trimming (overlap.min) never
-    // applies. Variants unusable in the design (monomorphic or non-finite) carry
-    // no information and are excluded; nsnps counts the variants used.
+    // ---- coloc (optional) ---------------------------------------------------
+    // method = susie: for every pair (credible set a of trait 1, credible set b of
+    // trait 2), the per-variant log Bayes factors of the two single effects
+    // defining the sets are combined as in coloc::coloc.bf_bf (coloc.susie).
+    // method = abf: the single-signal approximate Bayes factors of coloc.abf for
+    // both traits. method = mixed: a credible set of one trait against the ABF of
+    // the other, which has no credible set. method = none: nothing to test.
+    // Both traits are fine-mapped on the same variants, so coloc's variant-overlap
+    // trimming (overlap.min) never applies. Variants unusable in the design
+    // (monomorphic or non-finite) carry no information and are excluded; nsnps
+    // counts the variants used. The priors are used as given on every row
+    // (coloc.abf would reset them when nsnps * p >= 1).
     if ( run_coloc && (int32_t)susie_res.size() == n_traits ) {
         const susie::SusieResult& r1 = susie_res[0];
         const susie::SusieResult& r2 = susie_res[1];
@@ -677,9 +801,22 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
         }
         const int32_t nsnps = (int32_t)usable.size();
         if ( nsnps < n_vars )
-            notice("coloc.susie: %d of %d variants are unusable (zero variance or non-finite) and excluded", n_vars - nsnps, n_vars);
-        if ( !r1.fit.converged || !r2.fit.converged )
-            warning("coloc.susie is run on a SuSiE fit that did not converge; interpret the posterior probabilities with caution");
+            notice("coloc: %d of %d variants are unusable (zero variance or non-finite) and excluded", n_vars - nsnps, n_vars);
+
+        const double p1 = coloc_p1, p2 = coloc_p2, p12 = coloc_p12;
+        const int32_t n_cs1 = (int32_t)r1.cs.size();
+        const int32_t n_cs2 = (int32_t)r2.cs.size();
+        const bool any_missing = (n_cs1 == 0 || n_cs2 == 0);
+        const bool do_mixed = (coloc_abf != "never") && ((n_cs1 == 0) != (n_cs2 == 0));
+        const bool do_abf = (coloc_abf == "always") || (coloc_abf == "fallback" && any_missing);
+
+        // prior mass of H1..H4 over the region
+        {
+            const double h3 = (double)nsnps * (nsnps - 1.0) * p1 * p2, h4 = (double)nsnps * p12;
+            if ( (double)nsnps * (p1 + p2 + p12) + h3 > 1.0 )
+                notice("coloc: the priors of H1-H4 sum to more than 1 over %d variants (p1=%.3g, p2=%.3g, p12=%.3g); they are used as given, and imply P(H4 | H3 or H4) = %.3g",
+                       nsnps, p1, p2, p12, h4 / (h3 + h4));
+        }
 
         // rows of lbf_variable restricted to the usable variants
         auto lbf_row = [&usable](const susie::SusieFit& fit, int32_t l) {
@@ -688,82 +825,141 @@ int32_t cmd_region_assoc_twotraits(int32_t argc, char **argv)
             return v;
         };
 
-        hprintf(wco, "#trait1\ttrait2\tregion\tnsnps\tcs1\tcs2\tidx1\tidx2\thit1\thit2\tcs1_size\tcs2_size\tn_shared\tPP.H0\tPP.H1\tPP.H2\tPP.H3\tPP.H4\n");
-
-        const int32_t n_cs1 = (int32_t)r1.cs.size();
-        const int32_t n_cs2 = (int32_t)r2.cs.size();
-        std::vector<std::vector<double> > snp_pp; // per pair, per usable variant
-        std::vector<std::string> pair_labels;
-
-        if ( n_cs1 == 0 || n_cs2 == 0 || nsnps == 0 ) {
-            notice("coloc.susie: no pair of credible sets to test (%s: %d, %s: %d credible sets; %d usable variants); writing header-only output",
-                   trait1.c_str(), n_cs1, trait2.c_str(), n_cs2, nsnps);
-        }
-        else {
-            // as in coloc.susie, the priors are used as given (coloc.abf's nsnps-based
-            // adjust_prior is not applied on this path)
-            const double p1 = coloc_p1, p2 = coloc_p2, p12 = coloc_p12;
-            if ( (double)nsnps * std::max(p1, std::max(p2, p12)) >= 1.0 )
-                warning("coloc priors are large for %d variants (nsnps * p >= 1); consider smaller --coloc-p1/--coloc-p2/--coloc-p12", nsnps);
-            notice("Running coloc.susie for %d x %d pairs of credible sets over %d variants (p1=%.3g, p2=%.3g, p12=%.3g)",
-                   n_cs1, n_cs2, nsnps, p1, p2, p12);
-            int32_t n_coloc = 0;
-            // Pairs are listed with the trait-1 set varying fastest (as expand.grid in
-            // coloc.bf_bf), over credible sets in cs_id order (ascending single-effect
-            // index). susieR orders credible sets by purity, so match rows to R's
-            // coloc.susie output on idx1/idx2, not on row position.
-            for(int32_t b = 0; b < n_cs2; ++b) {
-                const susie::CredibleSet& cs2 = r2.cs[b];
-                const std::vector<double> l2 = lbf_row(r2.fit, cs2.effect_index);
-                for(int32_t a = 0; a < n_cs1; ++a) {
-                    const susie::CredibleSet& cs1 = r1.cs[a];
-                    const std::vector<double> l1 = lbf_row(r1.fit, cs1.effect_index);
-                    ColocPairResult cr = coloc_bf_pair(l1, l2, p1, p2, p12);
-
-                    // number of variants shared by the two credible sets (descriptive only)
-                    int32_t n_shared = 0;
-                    for(int32_t v1 : cs1.variables) {
-                        if ( std::find(cs2.variables.begin(), cs2.variables.end(), v1) != cs2.variables.end() ) ++n_shared;
-                    }
-
-                    hprintf(wco, "%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t%d\t%d\t%d\t%.6g\t%.6g\t%.6g\t%.6g\t%.6g\n",
-                        trait1.c_str(), trait2.c_str(), region_str.c_str(), nsnps,
-                        a + 1, b + 1,                                  // cs_id in the SuSiE credible-set output
-                        cs1.effect_index + 1, cs2.effect_index + 1,    // 1-based single-effect index (susieR's cs_index)
-                        input.geno_chunk.v_cpra[usable[cr.hit1]].to_string().c_str(),
-                        input.geno_chunk.v_cpra[usable[cr.hit2]].to_string().c_str(),
-                        (int32_t)cs1.variables.size(), (int32_t)cs2.variables.size(), n_shared,
-                        cr.pp[0], cr.pp[1], cr.pp[2], cr.pp[3], cr.pp[4]);
-                    if ( cr.pp[4] > 0.8 ) ++n_coloc;
-
-                    char label[64];
-                    snprintf(label, sizeof(label), "cs%d_cs%d", a + 1, b + 1);
-                    pair_labels.push_back(label);
-                    snp_pp.push_back(std::move(cr.snp_pp_h4));
+        // Single-signal log ABF of every usable variant, as coloc.abf for a
+        // quantitative trait with known sdY: r = W^2 / (W^2 + se^2),
+        // lABF = (log(1 - r) + r z^2) / 2, W = --coloc-abf-prior-sd * sdY. beta and
+        // se are the Wald quantities whether or not --score was given.
+        std::vector<double> labf[2];
+        if ( do_mixed || do_abf ) {
+            const double df = (double)n_samples - 2.0 - input.n_cov_df;
+            int32_t n_bad = 0;
+            for(int32_t t = 0; t < n_traits; ++t) {
+                const double yss = paired_y.col(t).squaredNorm();
+                const double sd_y = std::sqrt(yss / (n_samples - 1.0));
+                const double w2 = coloc_abf_prior_sd * coloc_abf_prior_sd * sd_y * sd_y;
+                labf[t].assign(nsnps, 0.0);
+                for(int32_t i = 0; i < nsnps; ++i) {
+                    const int32_t j = usable[i];
+                    const double xx = x_sq_norms(j), xy = XtY(j, t);
+                    const double se2 = (yss - xy * xy / xx) / (df * xx);
+                    if ( !(std::isfinite(se2) && se2 > 0) || !(w2 > 0) ) { ++n_bad; continue; }
+                    const double z2 = (xy / xx) * (xy / xx) / se2;
+                    const double r = w2 / (w2 + se2);
+                    labf[t][i] = 0.5 * (std::log(se2 / (w2 + se2)) + r * z2);
                 }
             }
-            notice("coloc.susie: %d of %d pairs of credible sets have PP.H4 > 0.8", n_coloc, n_cs1 * n_cs2);
+            if ( n_bad > 0 )
+                warning("coloc: %d trait-variant pairs have no finite positive standard error; their log ABF is set to 0", n_bad);
+        }
+
+        hprintf(wco, "%s", COLOC_HEADER);
+        hprintf(wsnp, "%s", COLOC_SNP_HEADER);
+        const std::string prior_cols = "\t" + fmt_num(p1) + "\t" + fmt_num(p2) + "\t" + fmt_num(p12);
+        const std::string odds_cols = "\t" + (nsnps > 1 ? fmt_num(p12 / ((nsnps - 1.0) * p1 * p2)) : std::string("NA"))
+                                    + "\t" + fmt_num(p12 / p1);
+        int32_t n_rows = 0, n_h4 = 0;
+
+        // One coloc row and its per-variant rows. a, b: 0-based credible set of
+        // trait 1 / trait 2, or -1 when that side is the ABF.
+        auto write_row = [&](const char* method, int32_t a, int32_t b,
+                             const std::vector<double>& l1, const std::vector<double>& l2) {
+            const susie::CredibleSet* cs1 = a >= 0 ? &r1.cs[a] : nullptr;
+            const susie::CredibleSet* cs2 = b >= 0 ? &r2.cs[b] : nullptr;
+            const ColocPairResult cr = coloc_bf_pair(l1, l2, p1, p2, p12);
+            auto id = [](int32_t v) { return v >= 0 ? std::to_string(v + 1) : std::string("NA"); };
+            // cs_id in the SuSiE credible-set output; 1-based single-effect index (susieR's cs_index)
+            const std::string ids = id(a) + "\t" + id(b) + "\t" + id(cs1 ? cs1->effect_index : -1) + "\t" + id(cs2 ? cs2->effect_index : -1);
+            std::string n_shared = "NA"; // variants in both credible sets (descriptive only)
+            if ( cs1 && cs2 ) {
+                int32_t k = 0;
+                for(int32_t v1 : cs1->variables) {
+                    if ( std::find(cs2->variables.begin(), cs2->variables.end(), v1) != cs2->variables.end() ) ++k;
+                }
+                n_shared = std::to_string(k);
+            }
+            const bool converged = (!cs1 || r1.fit.converged) && (!cs2 || r2.fit.converged);
+            hprintf(wco, "%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%.6g\t%.6g\t%.6g\t%.6g\t%.6g\t%s\t%s\t%d\t%d%s\t%s\t%s\t%s\t%s%s\n",
+                trait1.c_str(), trait2.c_str(), region_str.c_str(), nsnps, ids.c_str(),
+                input.geno_chunk.v_cpra[usable[cr.hit1]].to_string().c_str(),
+                input.geno_chunk.v_cpra[usable[cr.hit2]].to_string().c_str(),
+                cs1 ? std::to_string(cs1->variables.size()).c_str() : "NA",
+                cs2 ? std::to_string(cs2->variables.size()).c_str() : "NA",
+                n_shared.c_str(),
+                cr.pp[0], cr.pp[1], cr.pp[2], cr.pp[3], cr.pp[4],
+                method, converged ? "ok" : "susie_not_converged", n_cs1, n_cs2, prior_cols.c_str(),
+                // 12 digits, so that the posterior probabilities can be recomputed for any prior
+                fmt_num(cr.lsum[0], 12).c_str(), fmt_num(cr.lsum[1], 12).c_str(), fmt_num(cr.lsum[2], 12).c_str(), fmt_num(cr.lsum[3], 12).c_str(),
+                odds_cols.c_str());
+            // P(variant is the shared causal variant | H4), with the two lbf vectors used
+            for(int32_t i = 0; i < nsnps; ++i) {
+                hprintf(wsnp, "%s\t%s\t%s\t%.6g\t%.6g\t%.6g\n", input.geno_chunk.v_cpra[usable[i]].to_string().c_str(),
+                        method, ids.c_str(), l1[i], l2[i], cr.snp_pp_h4[i]);
+            }
+            ++n_rows;
+            if ( cr.pp[4] > 0.8 ) ++n_h4;
+        };
+
+        notice("Running coloc over %d variants (%s: %d, %s: %d credible sets; p1=%.3g, p2=%.3g, p12=%.3g, --coloc-abf %s)",
+               nsnps, trait1.c_str(), n_cs1, trait2.c_str(), n_cs2, p1, p2, p12, coloc_abf.c_str());
+        if ( !any_missing && (!r1.fit.converged || !r2.fit.converged) )
+            warning("coloc.susie is run on a SuSiE fit that did not converge; interpret the posterior probabilities with caution");
+
+        // Pairs are listed with the trait-1 set varying fastest (as expand.grid in
+        // coloc.bf_bf), over credible sets in cs_id order (ascending single-effect
+        // index). susieR orders credible sets by purity, so match rows to R's
+        // coloc.susie output on idx1/idx2, not on row position.
+        for(int32_t b = 0; b < n_cs2; ++b) {
+            const std::vector<double> l2 = lbf_row(r2.fit, r2.cs[b].effect_index);
+            for(int32_t a = 0; a < n_cs1; ++a)
+                write_row("susie", a, b, lbf_row(r1.fit, r1.cs[a].effect_index), l2);
+        }
+        // one trait without a credible set: each set of the other trait against its ABF
+        if ( do_mixed ) {
+            for(int32_t a = 0; a < n_cs1; ++a) write_row("mixed", a, -1, lbf_row(r1.fit, r1.cs[a].effect_index), labf[1]);
+            for(int32_t b = 0; b < n_cs2; ++b) write_row("mixed", -1, b, labf[0], lbf_row(r2.fit, r2.cs[b].effect_index));
+        }
+        if ( do_abf ) write_row("abf", -1, -1, labf[0], labf[1]);
+
+        if ( n_rows == 0 ) {
+            // --coloc-abf never and a trait without a credible set
+            hprintf(wco, "%s\t%s\t%s\t%d\tNA\tNA\tNA\tNA\tNA\tNA\tNA\tNA\tNA\tNA\tNA\tNA\tNA\tNA\tnone\tno_credible_set\t%d\t%d%s\tNA\tNA\tNA\tNA%s\n",
+                    trait1.c_str(), trait2.c_str(), region_str.c_str(), nsnps, n_cs1, n_cs2, prior_cols.c_str(), odds_cols.c_str());
+            notice("coloc: no pair to test (%s: %d, %s: %d credible sets; --coloc-abf never); one row with method none written",
+                   trait1.c_str(), n_cs1, trait2.c_str(), n_cs2);
+        }
+        else {
+            notice("coloc: %d row(s) written (%d susie, %d mixed, %d abf); %d with PP.H4 > 0.8", n_rows,
+                   n_cs1 * n_cs2, do_mixed ? n_cs1 + n_cs2 : 0, (int)do_abf, n_h4);
         }
         hts_close(wco);
-
-        // per-variant output: P(variant is the shared causal variant | H4) of every pair
-        hprintf(wsnp, "#variant\tlbf1.max\tlbf2.max");
-        for(const std::string& label : pair_labels) hprintf(wsnp, "\tSNP.PP.H4.%s", label.c_str());
-        hprintf(wsnp, "\n");
-        if ( !pair_labels.empty() ) {
-            for(int32_t i = 0; i < nsnps; ++i) {
-                const int32_t j = usable[i];
-                // largest lbf of the variant over the credible-set effects of each trait
-                double m1 = -std::numeric_limits<double>::infinity(), m2 = m1;
-                for(const susie::CredibleSet& cs : r1.cs) m1 = std::max(m1, r1.fit.lbf_variable(cs.effect_index, j));
-                for(const susie::CredibleSet& cs : r2.cs) m2 = std::max(m2, r2.fit.lbf_variable(cs.effect_index, j));
-                hprintf(wsnp, "%s\t%.6g\t%.6g", input.geno_chunk.v_cpra[j].to_string().c_str(), m1, m2);
-                for(size_t q = 0; q < snp_pp.size(); ++q) hprintf(wsnp, "\t%.6g", snp_pp[q][i]);
-                hprintf(wsnp, "\n");
-            }
-        }
         hts_close(wsnp);
-        notice("coloc.susie results written to %s and %s", coloc_path.c_str(), coloc_snp_path.c_str());
+        notice("coloc results written to %s and %s", coloc_path.c_str(), coloc_snp_path.c_str());
+    }
+
+
+    // ---- mvSuSiE: one joint fit of the paired traits (optional) -------------
+    if (do_mvsusie) {
+        auto run_joint = [&](susie::SusieDesign& joint_design, const Eigen::MatrixXd& joint_xty) {
+            mvsusie::run_region(joint_design, paired_y, joint_xty, input.geno_chunk, rect_results,
+                                trait_names, region_str, mv_outputs, mv_prior, mv_options,
+                                susie_coverage, susie_min_abs_corr, mv_corr);
+        };
+        if (standardize_design) {
+            run_joint(design, XtY_std);
+        } else {
+            // Independent SuSiE requested original genotype units in this same invocation.
+            susie::SusieDesign joint_design(Eigen::MatrixXd(design.X()), true);
+            run_joint(joint_design, joint_design.crossprod(paired_y));
+        }
+        mv_outputs.close(outf);
+    }
+
+    // ---- FinemappingMR in one or both directions (optional) -----------------
+    if (do_fmmr) {
+        fmmr::run_region(design, paired_y, XtY_std, input.geno_chunk,
+                         rect_results, trait_names, region_str, fmmr_outputs, fmmr_opt, fmmr_direction,
+                         fmmr_rho, susie_coverage, susie_min_abs_corr);
+        fmmr_outputs.close(outf);
     }
 
     notice("Analysis finished. Total variants processed: %lld", (long long)input.geno_chunk.n_variants);

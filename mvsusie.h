@@ -29,6 +29,10 @@ struct Result {
     Eigen::MatrixXd outcome_lbf;     // signal x trait, single-trait profile of partial residuals
 };
 
+// fit() builds a new X'X only up to this many variants (and only for p <= n);
+// an X'X already cached in the design is used for any p < 2n. Provisional.
+constexpr int gram_max_p = 10000;
+
 // Paired complete data. Y is centered and covariance shapes and residual
 // covariance must be on the scale of Y and of the design supplied here.
 Result fit(susie::SusieDesign& design, const Eigen::MatrixXd& Y, const Eigen::MatrixXd& XtY,

@@ -1585,7 +1585,8 @@ bool ind_assoc_input::load_pheno_cov_matrices(const char* phef, const char* phen
 
     // After RINT or LOCO, the phenotype is no longer orthogonal to the covariates; the Wald
     // tests then use its residual sum of squares on [1, C] (pheno_cov_rss()). The phenotype
-    // itself (used by --score, SuSiE and the exports) is left unchanged.
+    // itself (used by --score, region-assoc's SuSiE and the exports) is left unchanged;
+    // region-assoc-twotraits projects it again for its fine-mapping methods.
     // Without --cov this is the intercept-only fit: subtracting LOCO predictions can leave the
     // phenotype uncentered.
     pheno_transformed_after_cov = ( cov_resid && rint_after_adj ) || use_loco();
