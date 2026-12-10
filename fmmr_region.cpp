@@ -9,17 +9,38 @@
 
 namespace fmmr {
 
-void RegionOutputs::open(const std::string& prefix, bool output_lbf) {
-    summary = open_text_output(prefix + ".fmmr.tsv.gz");
-    snps = open_text_output(prefix + ".fmmr.snp.tsv.gz");
-    sets = open_text_output(prefix + ".fmmr.cs.tsv.gz");
-    components = open_text_output(prefix + ".fmmr.components.tsv.gz");
-    if (output_lbf) lbf = open_text_output(prefix + ".fmmr.lbf.tsv.gz");
+std::vector<std::string> RegionOutputs::paths(const std::string& prefix, bool output_lbf) {
+    const char* const suffixes[5] = {".fmmr.tsv.gz", ".fmmr.snp.tsv.gz", ".fmmr.cs.tsv.gz",
+                                     ".fmmr.components.tsv.gz", ".fmmr.lbf.tsv.gz"};
+    std::vector<std::string> out;
+    for (int i = 0; i < (output_lbf ? 5 : 4); ++i) out.push_back(prefix + suffixes[i]);
+    return out;
 }
 
-void RegionOutputs::close(const std::string& prefix) {
-    for (auto* fp : {summary, snps, sets, components, lbf})
-        if (fp && hts_close(fp) < 0) error("Failed to finish writing FinemappingMR output for %s", prefix.c_str());
+void RegionOutputs::open(const std::string& prefix, bool output_lbf) {
+    const std::vector<std::string> names = paths(prefix, output_lbf);
+    for (size_t i = 0; i < names.size(); ++i) files[i].open(names[i]);
+    summary = files[0].fp();
+    snps = files[1].fp();
+    sets = files[2].fp();
+    components = files[3].fp();
+    lbf = files[4].fp();
+}
+
+void RegionOutputs::close(const std::string&) {
+    for (auto& file : files)
+        if (file.is_open()) file.commit();
+    summary = snps = sets = components = lbf = nullptr;
+}
+
+void RegionOutputs::restart() {
+    for (auto& file : files)
+        if (file.is_open()) file.restart();
+    summary = files[0].fp();
+    snps = files[1].fp();
+    sets = files[2].fp();
+    components = files[3].fp();
+    lbf = files[4].fp();
 }
 
 namespace {
@@ -40,9 +61,8 @@ constexpr VarianceColumn variance_columns[] = {
 };
 
 void write_headers(const RegionOutputs& out, int lbf_columns) {
-    const char* variant_stats = "REF\tALT\tALT_AF\tMAF\tALT_AC\tAN\tn_genotyped\tn_fit"
-                                "\tmarginal_beta_x\tmarginal_se_x\tmarginal_log10p_x"
-                                "\tmarginal_beta_y\tmarginal_se_y\tmarginal_log10p_y";
+    const std::string variant_block = twotrait::variant_block_header("x", "y");
+    const char* variant_stats = variant_block.c_str();
     hprintf(out.summary, "#exposure\toutcome\tregion\tn\tnsnps\trho\tgamma\tgamma_var\tgamma_total_var"
                          "\tgamma_total_var_conservative\tniter\tconverged\telbo_shifted\tn_active_b\tn_active_a"
                          "\tmr_slope\tcorrected_se\tci95_low\tci95_high\tfit_status\tn_fitted_b\tn_fitted_a"
@@ -57,19 +77,17 @@ void write_headers(const RegionOutputs& out, int lbf_columns) {
                          "\tresidual_mode\tresid_var_x\tresid_var_y\tresid_corr\n");
     hprintf(out.snps, "#variant\tz_x\tz_y\tpip_b\tpip_a\tmean_b\tmean_a\texposure\toutcome\tregion"
                       "\texposure_effect\tdirect_outcome_effect\tmediated_outcome_effect\ttotal_outcome_effect"
-                      "\texposure_effect_pip\tdirect_outcome_effect_pip\texposure_cs_ids\tdirect_outcome_cs_ids\t%s\n",
+                      "\texposure_effect_pip\tdirect_outcome_effect_pip\texposure_cs_ids\tdirect_outcome_cs_ids%s\n",
                       variant_stats);
     hprintf(out.sets, "#component\teffect\tvariant\talpha\tcs_size\tcoverage\tpurity\texposure\toutcome\tregion"
-                      "\tsignal_type\tsignal_id\tvariant_prob_given_signal\tconditional_effect\tconditional_sd\t%s\n",
+                      "\tsignal_type\tsignal_id\tvariant_prob_given_signal\tconditional_effect\tconditional_sd%s\n",
                       variant_stats);
     hprintf(out.components, "#exposure\toutcome\tregion\tsignal_type\tsignal_id\tstatus\tduplicate_of"
                             "\tcandidate_set_size\tcoverage\tmin_abs_ld\tprior_variance\tcomponent_lbf"
                             "\tlead_variant\tlead_prob\tlead_conditional_effect\tlead_conditional_sd\n");
-    if (out.lbf) {
-        hprintf(out.lbf, "#exposure\toutcome\tregion\tsignal_type\tvariant\tpip");
-        for (int l = 1; l <= lbf_columns; ++l) hprintf(out.lbf, "\tlbf.L%d", l);
-        hprintf(out.lbf, "\n");
-    }
+    // always max(--fmmr-Lx, --fmmr-Ly) lbf columns, whatever the region
+    if (out.lbf)
+        hprintf(out.lbf, "#exposure\toutcome\tregion\tsignal_type\tvariant\tpip%s\n", twotrait::lbf_header(lbf_columns).c_str());
 }
 
 // Map a fitted variant back to its original genotype and marginal-test row.
@@ -79,6 +97,7 @@ struct DirectionRows {
     const genotype_chunk& genotypes;
     const std::vector<std::vector<slr_sumstat_t>>& marginal;
     const std::vector<int32_t>& usable;
+    const Eigen::VectorXd& geno_sd; // by design column
     const int x, n;
     const std::string keys; // tab-separated exposure, outcome, region
 
@@ -86,15 +105,7 @@ struct DirectionRows {
 
     void write_variant_stats(htsFile* fp, int j) const {
         const int v = usable[j];
-        const auto& counts = genotypes.var_cnts[v];
-        const auto& cpra = variant(j);
-        const double af = counts.ac / counts.an;
-        const auto& sx = marginal[v][x];
-        const auto& sy = marginal[v][1-x];
-        hprintf(fp, "\t%s\t%s\t%.12g\t%.12g\t%.12g\t%d\t%d\t%d"
-                    "\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\t%.12g\n",
-                cpra.ref.c_str(), cpra.alts.c_str(), af, std::min(af, 1.0-af), counts.ac,
-                counts.an, counts.an / 2, n, sx.beta, sx.se, sx.log10p, sy.beta, sy.se, sy.log10p);
+        twotrait::write_variant_block(fp, genotypes, v, n, marginal[v][x], marginal[v][1-x], geno_sd(v));
     }
 };
 
@@ -160,14 +171,23 @@ FamilySummary write_family(const DirectionRows& rows, const susie::SusieFit& pos
     return summary;
 }
 
+// Status-file code of fmmr::Result::failure.
+const char* failure_code(const char* failure) {
+    if (std::strstr(failure, "ELBO")) return "nonfinite_objective";
+    if (std::strstr(failure, "positive definite")) return "singular_residual_covariance";
+    return "numerical_failure";
+}
+
 void write_summary_value(htsFile* fp, double value) {
     if (std::isnan(value)) hprintf(fp, "\tNA");
     else hprintf(fp, "\t%.12g", value);
 }
 
-void write_direction(const DirectionRows& rows, const Result& fit, const Eigen::MatrixXd& z,
+// Returns the number of reported credible sets (both families).
+int write_direction(const DirectionRows& rows, const Result& fit, const Eigen::MatrixXd& z,
                      const Eigen::MatrixXd& ld, double rho, const Options& options,
-                     susie::SusieDesign& design, double coverage, double purity, int lbf_columns) {
+                     susie::SusieDesign& design, double coverage, double purity, int lbf_columns,
+                     DirectionSummary& locus) {
     const auto& b = fit.exposure;
     const auto& a = fit.direct;
     const int p = rows.usable.size();
@@ -186,8 +206,10 @@ void write_direction(const DirectionRows& rows, const Result& fit, const Eigen::
     }
 
     // Slope, SE, interval and the variance decomposition are reported for
-    // status converged only; the columns of the raw fit are always written.
-    const bool report = !std::strcmp(fit.status, "converged");
+    // status converged, and for starts_disagree when the fit with the higher
+    // ELBO was asked for; the columns of the raw fit are always written.
+    const bool report = !std::strcmp(fit.status, "converged") ||
+                        (options.resolve_disagree && !std::strcmp(fit.status, "starts_disagree"));
     const double na = std::numeric_limits<double>::quiet_NaN();
     htsFile* fp = rows.out.summary;
     auto count = [&](int value) {
@@ -260,6 +282,24 @@ void write_direction(const DirectionRows& rows, const Result& fit, const Eigen::
     hprintf(fp, "\t%s\t%s\t%s", flags.empty() ? "NA" : flags.c_str(),
             fit.conservative_se ? "conservative" : "standard",
             options.residual == Residual::estimate ? "estimate" : "total");
+    locus.exposure = rows.x;
+    locus.fit_status = fit.status;
+    locus.flags = flags.empty() ? "NA" : flags;
+    locus.se_type = fit.conservative_se ? "conservative" : "standard";
+    locus.residual_mode = options.residual == Residual::estimate ? "estimate" : "total";
+    locus.rho = rho;
+    locus.gamma = fit.gamma;
+    locus.mr_slope = report ? fit.gamma : na;
+    locus.corrected_se = report ? se : na;
+    locus.resid_var_x = fit.resid_var_x;
+    locus.resid_var_y = fit.resid_var_y;
+    locus.resid_corr = fit.resid_corr;
+    if (!fit.failed) {
+        locus.niter = fit.iterations;
+        locus.converged = fit.converged;
+        locus.n_cs_b = b_sets.reported;
+        locus.n_cs_a = a_sets.reported;
+    }
     for (double value : {fit.resid_var_x, fit.resid_var_y, fit.resid_corr}) write_summary_value(fp, value);
     hprintf(fp, "\n");
 
@@ -269,7 +309,7 @@ void write_direction(const DirectionRows& rows, const Result& fit, const Eigen::
                     rows.variant(j).to_string().c_str(), z(j,rows.x), z(j,1-rows.x), rows.keys.c_str());
             rows.write_variant_stats(rows.out.snps, j);
         }
-        return;
+        return 0;
     }
     const Eigen::VectorXd mean_b = b.alpha.cwiseProduct(b.mu).colwise().sum();
     const Eigen::VectorXd mean_a = a.alpha.cwiseProduct(a.mu).colwise().sum();
@@ -287,33 +327,66 @@ void write_direction(const DirectionRows& rows, const Result& fit, const Eigen::
                 b_ids.empty() ? "NA" : b_ids.c_str(), a_ids.empty() ? "NA" : a_ids.c_str());
         rows.write_variant_stats(rows.out.snps, j);
     }
+    return b_sets.reported + a_sets.reported;
 }
 
 } // namespace
 
-void run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eigen::MatrixXd& xty,
+std::vector<UnitStatus> run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eigen::MatrixXd& xty,
                 const genotype_chunk& genotypes, const std::vector<std::vector<slr_sumstat_t>>& marginal,
                 const std::string (&traits)[2], const std::string& region, const RegionOutputs& outputs,
-                const Options& options, const std::string& direction, double rho, double coverage, double purity) {
+                const Options& options, const std::string& direction, double rho, double coverage, double purity,
+                const UnitStatus* preflight, std::vector<DirectionSummary>* summaries) {
+    std::vector<UnitStatus> units;
+    for (int x = 0; x < 2; ++x) {
+        if ((x == 0 && direction == "reverse") || (x == 1 && direction == "forward")) continue;
+        UnitStatus unit;
+        unit.method = "fmmr";
+        unit.unit = traits[x] + ">" + traits[1-x];
+        units.push_back(unit);
+    }
+    // Header-only files for every direction.
+    const auto skip = [&units](UnitState state, const std::string& reason, const std::string& message) {
+        for (auto& unit : units) unit.set(state, reason, message);
+        return units;
+    };
     std::vector<int32_t> usable;
     for (int j = 0; j < design.p(); ++j)
         if (design.xtx()(j) > 0) usable.push_back(j);
     const int p = usable.size(), n = design.n();
-    const int lbf_columns = std::min(p, std::max(options.Lx, options.Ly));
+    const int lbf_columns = std::max(options.Lx, options.Ly);
     write_headers(outputs, lbf_columns);
+    if (preflight && preflight->state != UnitState::OK)
+        return skip(preflight->state, preflight->reason, preflight->message);
     if (!p) {
         notice("Skipping FinemappingMR: no usable variants; writing header-only outputs");
-        return;
+        return skip(UnitState::SKIPPED, "no_usable_variants", "no usable variants");
     }
 
     const Eigen::Vector2d norms = y.colwise().norm();
-    if (!norms.allFinite() || norms.minCoeff() <= 0)
-        error("FinemappingMR requires two finite, variable adjusted phenotypes");
+    if (n < 2 || !norms.allFinite() || norms.minCoeff() <= 0) {
+        warning("Skipping FinemappingMR: it requires two finite adjusted phenotypes with nonzero variance; writing header-only outputs");
+        return skip(UnitState::SKIPPED, n < 2 ? "too_few_samples" : "zero_trait_variance",
+                    "FinemappingMR requires two finite adjusted phenotypes with nonzero variance");
+    }
     const double sample_r = y.col(0).dot(y.col(1)) / norms(0) / norms(1);
-    if (std::isnan(rho)) rho = sample_r;
-    if (!std::isfinite(rho) || 1.0 - std::abs(rho) <= 8 * std::numeric_limits<double>::epsilon())
-        error("FinemappingMR overlap covariance is singular (rho=%.12g); check the adjusted traits", rho);
+    const double singular_at = 8 * std::numeric_limits<double>::epsilon();
+    const bool traits_singular = !std::isfinite(sample_r) || 1.0 - std::abs(sample_r) <= singular_at;
+    const bool rho_given = !std::isnan(rho);
+    if (!rho_given) rho = sample_r;
+    if (!std::isfinite(rho) || 1.0 - std::abs(rho) <= singular_at) {
+        char text[200];
+        snprintf(text, sizeof(text), "the overlap covariance is singular (rho=%.12g): the adjusted traits are collinear", rho);
+        warning("Skipping FinemappingMR: %s; writing header-only outputs", text);
+        return skip(UnitState::SKIPPED, "singular_trait_correlation", text);
+    }
+    if (traits_singular) {
+        warning("FinemappingMR: the adjusted traits are collinear (correlation %.12g) and the fit uses --fmmr-rho %g; the results are not meaningful",
+                sample_r, rho);
+        for (auto& unit : units) unit.reason = "singular_traits_explicit_corr";
+    }
 
+    const Eigen::VectorXd geno_sd = twotrait::geno_sd(design);
     const Eigen::MatrixXd& gram = design.XtX();
     Eigen::MatrixXd ld(p, p), z(p, 2);
     Eigen::VectorXd inv_norm(p);
@@ -327,8 +400,10 @@ void run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eige
     }
 
     // Fit sequentially so that only one direction's posteriors occupy memory.
+    size_t unit_index = 0;
     for (int x = 0; x < 2; ++x) {
         if ((x == 0 && direction == "reverse") || (x == 1 && direction == "forward")) continue;
+        UnitStatus& unit = units[unit_index++];
         notice("FinemappingMR %s -> %s: n=%d, %d usable variants, rho=%.6g",
                traits[x].c_str(), traits[1-x].c_str(), n, p, rho);
         const Result result = fit(z.col(x), z.col(1-x), ld, n, rho, sample_r, options);
@@ -351,22 +426,27 @@ void run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eige
             warning("FinemappingMR %s -> %s: lead |z_x| %.3g is below --fmmr-min-exposure-z %g; "
                     "fit_status is weak_exposure and the slope is reported as NA",
                     x_name, y_name, std::abs(lead_z), options.min_exposure_z);
-        else if (!std::strcmp(result.status, "starts_disagree"))
-            // The reported fit would only be the mode with the higher ELBO.
-            warning("FinemappingMR %s -> %s: the two starts of --fmmr-start both disagree: gamma %.6g (%s start, ELBO %.6g) "
-                    "against gamma_alt %.6g (ELBO %.6g), more than one SE (%.3g) apart; fit_status is starts_disagree "
-                    "and the slope is reported as NA (--fmmr-keep-disagree reports it)",
-                    x_name, y_name, result.gamma, start_name(result.start), result.elbo, result.gamma_alt,
-                    result.elbo_alt, std::sqrt(result.total_var));
-        else {
-            notice("FinemappingMR %s -> %s: converged in %d sweeps from the %s start, gamma %.6g",
-                   x_name, y_name, result.iterations, start_name(result.start), result.gamma);
-            if (result.starts_disagree)
+        else if (!std::strcmp(result.status, "starts_disagree")) {
+            if (options.resolve_disagree) {
                 warning("FinemappingMR %s -> %s: the two starts of --fmmr-start both disagree: gamma %.6g (%s start, ELBO %.6g) "
-                        "against gamma_alt %.6g (ELBO %.6g), more than one SE (%.3g) apart; the reported slope and interval "
-                        "describe one of two modes and are not a robust estimate (--fmmr-keep-disagree)",
+                        "against gamma_alt %.6g (ELBO %.6g), more than one SE (%.3g) apart; fit_status is starts_disagree and "
+                        "the reported slope and interval are those of the fit with the higher ELBO, one of two modes and not "
+                        "a robust estimate (--fmmr-both-on-disagree resolve)",
                         x_name, y_name, result.gamma, start_name(result.start), result.elbo, result.gamma_alt,
                         result.elbo_alt, std::sqrt(result.total_var));
+                if (result.conservative_se && options.se == Se::automatic && options.residual == Residual::total)
+                    notice("FinemappingMR %s -> %s: |rho| >= 0.5, the SE and interval use the conservative variance (--fmmr-se auto)",
+                           x_name, y_name);
+            } else
+                // The reported fit would only be the mode with the higher ELBO.
+                warning("FinemappingMR %s -> %s: the two starts of --fmmr-start both disagree: gamma %.6g (%s start, ELBO %.6g) "
+                        "against gamma_alt %.6g (ELBO %.6g), more than one SE (%.3g) apart; fit_status is starts_disagree "
+                        "and the slope is reported as NA (--fmmr-both-on-disagree resolve reports the fit with the higher ELBO)",
+                        x_name, y_name, result.gamma, start_name(result.start), result.elbo, result.gamma_alt,
+                        result.elbo_alt, std::sqrt(result.total_var));
+        } else {
+            notice("FinemappingMR %s -> %s: converged in %d sweeps from the %s start, gamma %.6g",
+                   x_name, y_name, result.iterations, start_name(result.start), result.gamma);
             if (result.conservative_se && options.se == Se::automatic && options.residual == Residual::total)
                 notice("FinemappingMR %s -> %s: |rho| >= 0.5, the SE and interval use the conservative variance (--fmmr-se auto)",
                        x_name, y_name);
@@ -374,9 +454,21 @@ void run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eige
         if (!result.failed && options.residual == Residual::estimate)
             notice("FinemappingMR %s -> %s: estimated residual variances %.6g (exposure), %.6g (outcome), correlation %.6g",
                    x_name, y_name, result.resid_var_x, result.resid_var_y, result.resid_corr);
-        DirectionRows rows{outputs, genotypes, marginal, usable, x, n, traits[x] + "\t" + traits[1-x] + "\t" + region};
-        write_direction(rows, result, z, ld, rho, options, design, coverage, purity, lbf_columns);
+        DirectionRows rows{outputs, genotypes, marginal, usable, geno_sd, x, n, traits[x] + "\t" + traits[1-x] + "\t" + region};
+        DirectionSummary locus;
+        const int n_sets = write_direction(rows, result, z, ld, rho, options, design, coverage, purity, lbf_columns, locus);
+        if (summaries) summaries->push_back(locus);
+        if (result.failed) {
+            unit.set(UnitState::FAILED, failure_code(result.failure),
+                     std::string(result.failure) + " at sweep " + std::to_string(result.iterations));
+        } else {
+            unit.niter = result.iterations;
+            unit.converged = result.converged;
+            unit.n_cs = n_sets;
+            unit.message = std::string("fit_status ") + result.status;
+        }
     }
+    return units;
 }
 
 } // namespace fmmr

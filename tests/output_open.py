@@ -6,10 +6,13 @@ import sys
 from tempfile import TemporaryDirectory
 
 
-def expect_output_error(binary, command, args, suffix):
+def expect_output_error(binary, command, args, suffix, inputs=()):
     # A directory at the exact destination reliably prevents opening for writing,
-    # even when the test runs as root. All analysis inputs are deliberately absent.
+    # even when the test runs as root. All analysis inputs are deliberately absent,
+    # except 'inputs' (empty files) for a command that checks them first.
     with TemporaryDirectory() as work:
+        for name in inputs:
+            (Path(work) / name).touch()
         prefix = Path(work) / "result"
         blocked = Path(str(prefix) + suffix)
         blocked.mkdir()
@@ -26,13 +29,18 @@ if __name__ == "__main__":
     genotype = ["--pgen-list", "missing.list"]
     region = [*genotype, "--pheno", "missing.pheno", "--region", "1:10-20"]
     paired = [*region, "--trait1", "X", "--trait2", "Y", "--susie", "--output-lbf", "--coloc", "--fmmr", "--mvsusie"]
+    paired_inputs = ("missing.list", "missing.pheno")  # region-assoc-twotraits needs readable input files
     for suffix in (".assoc.tsv.gz", ".susie.cs.tsv.gz", ".susie.lbf.tsv.gz", ".susie.effects.tsv.gz",
                    ".coloc.tsv.gz",
                    ".coloc.snp.tsv.gz", ".fmmr.tsv.gz", ".fmmr.snp.tsv.gz", ".fmmr.cs.tsv.gz",
                    ".fmmr.components.tsv.gz", ".fmmr.lbf.tsv.gz", ".mvsusie.signals.tsv.gz",
-                   ".mvsusie.prior.tsv.gz", ".mvsusie.cs.tsv.gz", ".mvsusie.snp.tsv.gz", ".mvsusie.lbf.tsv.gz"):
-        expect_output_error(binary, "region-assoc-twotraits", paired, suffix)
-    expect_output_error(binary, "region-assoc-twotraits", [*paired, "--coloc-snp-suffix", ".custom"], ".custom")
+                   ".mvsusie.prior.tsv.gz", ".mvsusie.cs.tsv.gz", ".mvsusie.snp.tsv.gz", ".mvsusie.lbf.tsv.gz",
+                   ".mvsusie.patterns.tsv.gz",
+                   ".status.tsv", ".locus.tsv"):
+        expect_output_error(binary, "region-assoc-twotraits", paired, suffix, paired_inputs)
+    expect_output_error(binary, "region-assoc-twotraits", [*paired, "--coloc-snp-suffix", ".custom"], ".custom", paired_inputs)
+    expect_output_error(binary, "region-assoc-twotraits", [*paired, "--status-suffix", ".custom"], ".custom", paired_inputs)
+    expect_output_error(binary, "region-assoc-twotraits", [*paired, "--mvsusie-patterns-suffix", ".custom"], ".custom", paired_inputs)
 
     for command, args, suffix in [
         ("region-assoc", [*region, "--traits", "X"], ".assoc.tsv.gz"),

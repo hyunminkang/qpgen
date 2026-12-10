@@ -12,6 +12,33 @@
 // Open a text output once, using BGZF for .gz and plain text otherwise.
 htsFile* open_text_output(const std::string& path);
 
+// Text output written under '<path>.tmp.<pid>' and renamed to <path> by commit(),
+// so that <path> exists only as a complete file. BGZF if <path> ends in .gz. A
+// file already at <path> is removed when the output is opened. Temporaries that
+// were not committed are removed at exit() and on SIGTERM / SIGINT (the handlers
+// are installed when the first TextOutput is opened).
+class TextOutput {
+public:
+    TextOutput() = default;
+    explicit TextOutput(const std::string& path) { open(path); }
+    ~TextOutput() { discard(); }
+    TextOutput(const TextOutput&) = delete;
+    TextOutput& operator=(const TextOutput&) = delete;
+
+    void open(const std::string& path);
+    bool is_open() const { return fp_ != nullptr; }
+    htsFile* fp() const { return fp_; }
+    const std::string& path() const { return path_; }
+    void commit();   // close and rename to the final path; error() on failure
+    void discard();  // close and remove the temporary
+    void restart();  // discard what was written and start again with an empty temporary
+
+private:
+    std::string path_, tmp_;
+    htsFile* fp_ = nullptr;
+    int slot_ = -1;
+};
+
 // identify overlapping IDS from list1 and list2, and store sorted overlapping IDs in overlapping_ids
 // Field delimiter of user-supplied tables (phenotype, covariate and PRS matrices, pair files,
 // sample, trait and variant lists): a tab by default, or a single space with --space-delim.

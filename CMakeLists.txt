@@ -86,6 +86,8 @@ set(APP_FILES
     mvsusie_region.h
     fmmr_region.cpp
     fmmr_region.h
+    twotrait_output.cpp
+    twotrait_output.h
 )
 
 set(SOURCE_FILES
@@ -241,9 +243,13 @@ set(QPGEN_TEST_ENV "QPGEN_TEST_RLIB=${QPGEN_TEST_RLIB}" "QPGEN_FMMR_REF=${QPGEN_
 if(QPGEN_PYTHON3)
     add_test(NAME output_open COMMAND ${QPGEN_PYTHON3} ${CMAKE_SOURCE_DIR}/tests/output_open.py ${QPGEN_TEST_BIN})
     set_tests_properties(output_open PROPERTIES LABELS core SKIP_RETURN_CODE 77 TIMEOUT 300)
+    add_test(NAME validation COMMAND ${QPGEN_PYTHON3} ${CMAKE_SOURCE_DIR}/tests/validation.py ${QPGEN_TEST_BIN})
+    set_tests_properties(validation PROPERTIES LABELS core SKIP_RETURN_CODE 77 TIMEOUT 300)
+    add_test(NAME docs_options COMMAND ${QPGEN_PYTHON3} ${CMAKE_SOURCE_DIR}/tests/docs_options.py ${QPGEN_TEST_BIN})
+    set_tests_properties(docs_options PROPERTIES LABELS core SKIP_RETURN_CODE 77 TIMEOUT 300)
 endif()
 if(QPGEN_RSCRIPT)
-    foreach(t fmmr_overlap fmmr_residual fmmr_start mvsusie mvsusie_scenarios susie_coloc)
+    foreach(t fmmr_overlap fmmr_residual fmmr_start invariance isolation mvsusie mvsusie_scenarios schema susie_coloc)
         add_test(NAME ${t} COMMAND ${QPGEN_RSCRIPT} --vanilla ${CMAKE_SOURCE_DIR}/tests/${t}.R ${QPGEN_TEST_BIN})
         set_tests_properties(${t} PROPERTIES LABELS r SKIP_RETURN_CODE 77 TIMEOUT 300 ENVIRONMENT "QPGEN_FMMR_REF=")
     endforeach()

@@ -1,0 +1,1 @@
+#trait1	trait2	region	signal_id	variant	prob_given_active	cs_size	coverage	min_abs_ld	beta_trait1	sd_trait1	beta_trait2	sd_trait2	clfsr_trait1	clfsr_trait2	REF	ALT	ALT_AF	MAF	ALT_AC	AN	n_genotyped	n_fit	marginal_beta_trait1	marginal_se_trait1	marginal_log10p_trait1	marginal_beta_trait2	marginal_se_trait2	marginal_log10p_trait2	geno_sd

@@ -131,6 +131,8 @@ public:
     // standardized, 1 otherwise, 0 for unusable columns. Converts design-scale
     // statistics back to the per-allele scale (X'y, x'x, X'X).
     const VectorXd& col_scale() const { return col_scale_; }
+    // true if the columns were scaled to unit variance
+    bool standardized() const { return standardized_; }
     int n_unusable() const { return n_unusable_; }
 
     // X'Y (p x K) for a block of traits sharing these samples: one GEMM.
@@ -149,6 +151,7 @@ private:
     ArrayXd  xtx_;
     VectorXd col_scale_;
     int      n_unusable_ = 0;
+    bool     standardized_ = true;
     bool     has_XtX_ = false;
     MatrixXd XtX_;
     bool     has_eigen_ = false;

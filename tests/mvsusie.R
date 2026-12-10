@@ -113,6 +113,13 @@ slab_bfs <- sapply(seq_len(nrow(custom)),function(k) {
 weighted <- sweep(exp(slab_bfs-max(slab_bfs)),2,custom$weight,"*")
 q <- weighted/sum(weighted)
 near(as.numeric(one[1,paste0("p_pattern.",custom$name)]),colSums(q))
+# the pattern file against the same integral: per pattern, the mean BF over the variants
+one_pat <- read_tab("explicit_null","patterns")
+stopifnot(identical(as.character(one_pat$pattern),custom$name), all(one_pat$signal_id==1), all(one_pat$status=="low_purity"))
+near(one_pat$pattern_lbf,apply(slab_bfs,2,function(b) max(b)+log(mean(exp(b-max(b))))),1e-8)
+near(one_pat$p_pattern,colSums(q),1e-8)
+near(one_pat$prior_weight,custom$weight,1e-15)
+stopifnot(one_pat$pattern_lbf[1]==0)
 near(one$component_lbf,max(slab_bfs)+log(sum(weighted)/p))
 stopifnot(one$p_null>.05,one$p_null<.995,one$converged==0,
           one$status=="low_purity",nrow(read_tab("explicit_null","cs"))==0)
@@ -131,14 +138,46 @@ stopifnot(!file.exists("invalid.mvsusie.signals.tsv.gz"))
 # Exact null: neither phenotype has any projection onto a genotype column.
 phenos(noise[,1],noise[,2],"null")
 run("null", pheno="null")
+null_pat <- read_tab("null","patterns")
 stopifnot(all(read_tab("null","signals")$status=="inactive"),nrow(read_tab("null","cs"))==0,
-          all(read_tab("null","snp")$pip_any==0))
+          all(read_tab("null","snp")$pip_any==0),
+          nrow(null_pat)==5*7, all(null_pat$status=="inactive"), all(is.na(null_pat$pattern_lbf)), all(is.na(null_pat$p_pattern)))
 for (j in c(p+1L,100L)) {
     run("empty","--output-lbf",region=sprintf("1:%d-%d",j,j))
-    stopifnot(all(vapply(c("signals","cs","snp","lbf"),
+    stopifnot(all(vapply(c("signals","cs","snp","lbf","patterns"),
                         function(name)nrow(read_tab("empty",name))==0,logical(1))))
 }
 
+# The pattern file (.mvsusie.patterns): one row per signal and prior pattern, in the
+# order of the signals and of the prior file. For every active signal the pattern
+# log BFs and prior weights reproduce the signal's component_lbf and its p_pattern.*;
+# with a reference fit f they also equal its pattern log BFs.
+check_patterns <- function(prefix, f=NULL, tol=1e-8) {
+    sig <- read_tab(prefix,"signals"); pat <- read_tab(prefix,"patterns"); pr <- read_tab(prefix,"prior")
+    K <- nrow(pr); L <- nrow(sig); each <- rep(seq_len(L),each=K)
+    stopifnot(nrow(pat)==L*K, identical(pat$signal_id,sig$signal_id[each]),
+              identical(as.character(pat$pattern),rep(as.character(pr$name),L)),
+              identical(as.character(pat$status),as.character(sig$status)[each]),
+              all(pat$trait1==sig$trait1[1]), all(pat$trait2==sig$trait2[1]), all(pat$region==sig$region[1]),
+              identical(pat$prior_variance,sig$prior_variance[each]),
+              identical(pat$component_lbf,sig$component_lbf[each]))
+    near(pat$prior_weight,rep(pr$weight,L),1e-15)
+    lbf <- matrix(pat$pattern_lbf,L,K,byrow=TRUE); post <- matrix(pat$p_pattern,L,K,byrow=TRUE)
+    live <- sig$status!="inactive"; fitted <- pr$weight>0
+    # NA: every pattern of an inactive signal, and the log BF of a pattern of weight 0
+    stopifnot(all(is.na(lbf[!live,])), all(is.na(post[!live,])), all(is.na(lbf[live,!fitted])),
+              all(post[live,!fitted]==0), !anyNA(lbf[live,fitted]), !anyNA(post[live,fitted]))
+    w <- pr$weight[fitted]/sum(pr$weight[fitted])
+    for (l in which(live)) {
+        wide <- unlist(sig[l,paste0("p_pattern.",pr$name[fitted])],use.names=FALSE)
+        a <- log(w)+lbf[l,fitted]
+        near(max(a)+log(sum(exp(a-max(a)))),sig$component_lbf[l],tol)
+        near(w*exp(lbf[l,fitted]-sig$component_lbf[l]),wide,tol)
+        near(post[l,fitted],wide,1e-12)
+    }
+    if (!is.null(f)) near(c(lbf[live,fitted]),c(f$pattern_lbf[which(live),]),1e-6)
+    invisible(sum(live))
+}
 # Package-free R reference (tests/testlib/mvsusie_ref.R) for the fitted numbers.
 # snp: SNP-level summaries of the reference when they are not over all signals.
 check_mvs <- function(prefix, f, tol=1e-8, snp_ref=f) {
@@ -160,6 +199,7 @@ check_mvs <- function(prefix, f, tol=1e-8, snp_ref=f) {
     if (nrow(members)) near(c(members$clfsr_trait1,members$clfsr_trait2),c(f$clfsr[,,1][at],f$clfsr[,,2][at]),tol)
     near(c(snp$lfsr_trait1,snp$lfsr_trait2),c(snp_ref$snp_lfsr),tol)
     near(unlist(sig[ix,paste0("p_pattern.",colnames(f$pattern))]),c(f$pattern[ix,]),tol)
+    stopifnot(check_patterns(prefix, f) == length(ix))
     near(snp$pip_any,f$pip_any,tol)
     near(snp$pip_trait1,f$pip_trait1,tol)
     near(snp$pip_trait2,f$pip_trait2,tol)
@@ -293,6 +333,17 @@ near(cp$var_trait2,c(0,1,10^-(4:1),rep(1,5)),1e-18)
 coloc_patterns <- mvs_patterns(cp)
 check_default("coloc_prior", suff, U=coloc_patterns$U, w=coloc_patterns$w, L=5, tol=1e-8)
 cs0 <- read_tab("coloc_prior","signals")
+stopifnot(check_patterns("coloc_prior") >= 2, check_patterns("base") >= 2, nrow(read_tab("coloc_prior","patterns"))==5*11)
+# A pattern of weight 0 is not fitted: its rows have pattern_lbf NA and p_pattern 0,
+# and the other rows equal those of the prior without it. The suffix option renames the file.
+zero_w <- rbind(custom, data.frame(name="unused",weight=0,var_trait1=1,cov_12=.5,var_trait2=1))
+tab(zero_w,"zero_w.tsv")
+run("zero_w",c("--mvsusie-prior","zero_w.tsv","--mvsusie-residual-corr","-0.2","--mvsusie-patterns-suffix",".pat.tsv.gz"))
+stopifnot(!file.exists("zero_w.mvsusie.patterns.tsv.gz"))
+file.rename("zero_w.pat.tsv.gz","zero_w.mvsusie.patterns.tsv.gz")
+stopifnot(check_patterns("zero_w") >= 2)
+zp <- read_tab("zero_w","patterns"); cu <- read_tab("custom","patterns")
+stopifnot(identical(zp[zp$pattern!="unused",],cu) || isTRUE(all.equal(zp[zp$pattern!="unused",],cu,check.attributes=FALSE,tolerance=0)))
 stopifnot(identical(grep("^p_pattern\\.",names(cs0),value=TRUE),paste0("p_pattern.",cp$name)))
 # The prior follows --coloc-p1/p2/p12, with or without --coloc, and round-trips as a file.
 run("coloc_prior2",c("--mvsusie-prior","coloc","--coloc-p1","2e-4","--coloc-p2","5e-5","--coloc-p12","1e-4"),legacy=FALSE)

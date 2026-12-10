@@ -1,0 +1,1 @@
+#trait1	trait2	region	nsnps	cs1	cs2	idx1	idx2	hit1	hit2	cs1_size	cs2_size	n_shared	PP.H0	PP.H1	PP.H2	PP.H3	PP.H4	method	status	n_cs1	n_cs2	p1	p2	p12	lsum.H1	lsum.H2	lsum.H3	lsum.H4	prior_odds.H4_H3	prior_odds.H4_H1

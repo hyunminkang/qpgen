@@ -1,0 +1,1 @@
+#trait1	trait2	region	signal_id	status	prior_variance	component_lbf	pattern	prior_weight	pattern_lbf	p_pattern

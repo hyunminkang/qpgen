@@ -2,6 +2,9 @@
 
 #include "assoc_utils.h"
 #include "mvsusie.h"
+#include "method_status.h"
+#include "qpgen_utils.h"
+#include "twotrait_output.h"
 
 #include <limits>
 #include <string>
@@ -21,14 +24,25 @@ struct RegionOutputs {
     htsFile* snps = nullptr;
     htsFile* prior = nullptr;
     htsFile* lbf = nullptr;
+    htsFile* patterns = nullptr;
 
-    void open(const std::string& prefix, bool output_lbf);
+    static constexpr const char* default_patterns_suffix = ".mvsusie.patterns.tsv.gz";
+    // Written under temporary names; close() renames them to the final ones.
+    // patterns_suffix: --mvsusie-patterns-suffix.
+    static std::vector<std::string> paths(const std::string& prefix, bool output_lbf,
+                                          const std::string& patterns_suffix = default_patterns_suffix); // final names
+    void open(const std::string& prefix, bool output_lbf, const std::string& patterns_suffix = default_patterns_suffix);
     void close(const std::string& prefix);
+    void restart(); // empty every file again (after a failure part-way through)
+
+    TextOutput files[6];
 };
 
 // Y contains the two centered, covariate-adjusted traits in the specified order;
 // XtY is design.X()'Y. Standardize traits for fitting and back-transform effects
-// to adjusted trait units per ALT allele for output.
+// to adjusted trait units per ALT allele for output. The design may be
+// unstandardized (--susie-no-standardize): the fit then uses its column SDs and
+// gives the results of the standardized design without a copy of X.
 struct RegionOptions {
     double coverage = 0.95, purity = 0.5;
     // Start (options.estimate_residual) or fixed value of the residual covariance
@@ -54,10 +68,31 @@ struct SusieFits {
     Eigen::VectorXd col_sd; // SD (n - 1) of the columns of the design SuSiE was fitted on
 };
 
-void run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eigen::MatrixXd& xty,
+// What the locus file copies from the joint fit; the values are those written to
+// the signals file. filled is false when the files are header-only.
+struct RegionSummary {
+    bool filled = false;
+    int n_cs = 0, niter = 0, converged = 0;
+    double elbo = std::numeric_limits<double>::quiet_NaN();
+    std::string start, start_status, residual_mode;
+    double elbo_diff_starts = std::numeric_limits<double>::quiet_NaN();
+    double residual_var[2] = {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()};
+    double residual_corr = std::numeric_limits<double>::quiet_NaN();
+    // over the reported credible sets: the largest p_shared and its signal_id
+    // (NaN, 0 without a set), and the number of sets with susie_cs_disjoint = 1
+    // (-1 when the SuSiE fits were not available)
+    double max_p_shared = std::numeric_limits<double>::quiet_NaN();
+    int signal_at_max = 0, n_susie_cs_disjoint = -1;
+};
+
+// Returns the status of the joint fit. When the data do not allow it, the fit
+// fails, or preflight is a skipped or failed status of the caller, the signal,
+// set, SNP, pattern and LBF files are header-only (the prior file keeps its rows).
+UnitStatus run_region(susie::SusieDesign& design, const Eigen::MatrixXd& y, const Eigen::MatrixXd& xty,
                 const genotype_chunk& genotypes, const std::vector<std::vector<slr_sumstat_t>>& marginal,
                 const std::string (&traits)[2], const std::string& region, const RegionOutputs& outputs,
                 const std::vector<Pattern>& patterns, const FitOptions& options, const RegionOptions& region_options,
-                const SusieFits& susie_fits = SusieFits());
+                const SusieFits& susie_fits = SusieFits(), const UnitStatus* preflight = nullptr,
+                RegionSummary* summary = nullptr);
 
 } // namespace mvsusie

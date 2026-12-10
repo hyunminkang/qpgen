@@ -33,18 +33,22 @@ incomplete <- 2 - G[, 1]
 incomplete[seq(2, n, by = 3)] <- NA
 all_G <- cbind(G, G[, 1], rbinom(n, 2, .4), incomplete)
 write_plink1(all_G, iid = iid)
-# The R package's start, stopping rule and reporting (no exposure-strength gate). Runs
-# use them unless legacy = FALSE, so the checks of the output tables do not depend on
-# the default start.
-legacy_args <- c("--fmmr-start", "reference", "--fmmr-gamma-tol", "0", "--fmmr-min-exposure-z", "0",
-                 if (has_option(exe, "--fmmr-se")) c("--fmmr-se", "standard"))
+# The defaults are the R package's settings (reference start, ELBO rule alone, 1000
+# sweeps, standard SE, no exposure-strength gate), so the runs below, and the R
+# comparison among them, give no FinemappingMR option for them. 'legacy_args' spells
+# them out for the check that the defaults are these values. robust = TRUE adds
+# --fmmr-robust (two starts, slope criteria, 10000 sweeps, automatic SE, gate at 6).
+legacy_args <- c("--fmmr-start", "reference", "--fmmr-gamma-tol", "0", "--fmmr-max-iter", "1000",
+                 "--fmmr-min-exposure-z", "0", "--fmmr-se", "standard")
+robust_five <- c("--fmmr-start", "both", "--fmmr-gamma-tol", "1e-3", "--fmmr-max-iter", "10000",
+                 "--fmmr-se", "auto", "--fmmr-min-exposure-z", "6")
 run <- function(prefix, extra = character(), last = p, first = 1, ok = TRUE, covfile = "cov",
                 pheno = "pheno", trait1 = "X", trait2 = "Y", pgen = "sim.bed", pivar = "idx.gz",
-                legacy = TRUE)
+                robust = FALSE)
     run_twotraits(exe, prefix, c("--pgen", pgen, "--psam", "sim.psam",
                   "--pivar", pivar, "--pheno", pheno, "--cov", covfile,
                   "--region", sprintf("1:%d-%d", first, last), "--trait1", trait1, "--trait2", trait2,
-                  "--fmmr", if (legacy) legacy_args, extra), ok = ok)
+                  "--fmmr", if (robust) "--fmmr-robust", extra), ok = ok)
 read_table_out <- read_out
 read_out <- function(prefix, which = "", exposure = "X") {
     rows <- read_table_out(prefix, paste0(".fmmr", which, ".tsv.gz"))
@@ -99,14 +103,15 @@ variance_cols <- c(variance_summaries, paste0(variance_summaries, "_ci95_low"),
 
 report_cols <- c("mr_slope", "corrected_se", "ci95_low", "ci95_high")
 
-check_fit <- function(prefix, exposure, min_z = 0, se_type = "standard", keep_disagree = FALSE) {
+check_fit <- function(prefix, exposure, min_z = 0, se_type = "standard", resolve = FALSE) {
     locus <- read_out(prefix, exposure = exposure)
     variants <- read_out(prefix, ".snp", exposure)
     members <- read_out(prefix, ".cs", exposure)
     effects <- read_out(prefix, ".components", exposure)
     factors <- read_out(prefix, ".lbf", exposure)
     # fit_status: the first that applies. Slope, SE, interval and the variance
-    # decomposition are NA unless it is 'converged'; the raw fit columns always hold numbers.
+    # decomposition are NA unless it is 'converged', or 'starts_disagree' with
+    # --fmmr-both-on-disagree resolve; the raw fit columns always hold numbers.
     exposure_v <- effects$prior_variance[effects$signal_type == "exposure_effect"]
     lead <- which.max(abs(variants$z_x))
     flags <- strsplit(as.character(locus$flags), ",", fixed = TRUE)[[1]]
@@ -115,7 +120,8 @@ check_fit <- function(prefix, exposure, min_z = 0, se_type = "standard", keep_di
                 abs(locus$gamma - locus$gamma_alt) > sqrt(locus$gamma_total_var)
     status <- if (all(exposure_v == 0)) "no_exposure_signal" else if (!locus$converged) "max_iter"
               else if (abs(variants$z_x[lead]) < min_z) "weak_exposure"
-              else if (disagree && !keep_disagree) "starts_disagree" else "converged"
+              else if (disagree) "starts_disagree" else "converged"
+    reported <- status == "converged" || (resolve && status == "starts_disagree")
     conservative <- locus$se_type == "conservative"
     # Descriptive columns, recomputed from the SNP and credible-set tables and the LD of
     # the adjusted genotypes.
@@ -138,7 +144,7 @@ check_fit <- function(prefix, exposure, min_z = 0, se_type = "standard", keep_di
               locus$overlap_score_correlation == locus$rho,
               locus$lead_variant_x == variants$variant[lead], locus$lead_z_x == variants$z_x[lead],
               locus$lead_z_y == variants$z_y[lead])
-    if (status == "converged") {
+    if (reported) {
         stopifnot(close_enough(locus$outcome_local_var,
                                locus$outcome_mediated_var + locus$outcome_direct_var + locus$outcome_cross_term),
                   all(unlist(locus[paste0(variance_summaries, "_ci95_low")]) <=
@@ -153,8 +159,8 @@ check_fit <- function(prefix, exposure, min_z = 0, se_type = "standard", keep_di
     } else stopifnot(all(is.na(locus[c(report_cols, variance_cols)])))
     stopifnot(close_enough(variants$exposure_effect, variants$mean_b),
               close_enough(variants$direct_outcome_effect, variants$mean_a),
-              # the two effects that use the slope are NA unless fit_status is converged
-              if (locus$fit_status == "converged")
+              # the two effects that use the slope are NA unless the slope is reported
+              if (reported)
                   close_enough(variants$mediated_outcome_effect, locus$gamma * variants$mean_b) &&
                   close_enough(variants$total_outcome_effect, variants$mean_a + locus$gamma * variants$mean_b)
               else all(is.na(variants$mediated_outcome_effect), is.na(variants$total_outcome_effect)),
@@ -232,18 +238,49 @@ stopifnot(nrow(dup) > 0,
           identical(read_out("permissive")[variance_cols], read_out("strict")[variance_cols]),
           identical(read_out("permissive", ".lbf"), read_out("strict", ".lbf")))
 
-# Default options (two starts, slope criteria, exposure-strength gate) on the same data.
-run("default", "--output-lbf", legacy = FALSE)
+# Default options on the same data: the files of the R package's settings spelled out
+# (reference start, ELBO rule alone, 1000 sweeps, standard SE, no gate), and no trace of
+# a second start.
+fmmr_lines <- function(prefix) lapply(paste0(prefix, ".fmmr", c("", ".snp", ".cs", ".components", ".lbf"), ".tsv.gz"),
+                                      function(path) readLines(gzfile(path)))
+settings_of <- function(prefix) read_table_out(prefix, ".locus.tsv")$settings_fmmr
+run("default", "--output-lbf")
+run("default_reference", c(legacy_args, "--output-lbf"))
+for (exposure in c("X", "Y")) check_fit("default", exposure)
+one_start <- read_out("default", exposure = NULL)
+stopifnot(identical(fmmr_lines("default"), fmmr_lines("default_reference")), all(one_start$start == "reference"),
+          grepl("max_iter=1000;tol=0.0001;gamma_tol=0;min_exposure_z=0;start=reference;both_on_disagree=NA;se=standard;", settings_of("default"), fixed = TRUE),
+          grepl(";robust=no$", settings_of("default")), all(one_start$se_type == "standard"),
+          all(one_start$niter_start == 0), all(is.na(one_start$start_converged)), all(is.na(one_start$gamma_alt)),
+          all(is.na(one_start$elbo_alt)), !any(one_start$fit_status == "starts_disagree"),
+          !any(grepl("starts_disagree", one_start$flags)),
+          identical(read_table_out("default", ".locus.tsv")$settings_fmmr, read_table_out("default_reference", ".locus.tsv")$settings_fmmr),
+          grepl("start=reference;both_on_disagree=NA;", read_table_out("default", ".locus.tsv")$settings_fmmr, fixed = TRUE))
+# --fmmr-robust: the two starts, the slope criteria, the automatic SE and the gate. It
+# is its five options, and an option given with it keeps its value.
+run("both", "--output-lbf", robust = TRUE)
+run("both_five", c(robust_five, "--output-lbf"))
+run("robust_se", c("--fmmr-se", "standard", "--output-lbf"), robust = TRUE)
+run("five_se", c(robust_five[1:6], "--fmmr-se", "standard", robust_five[9:10], "--output-lbf"))
+stopifnot(identical(fmmr_lines("both"), fmmr_lines("both_five")), grepl(";robust=yes$", settings_of("both")),
+          identical(sub("robust=yes$", "robust=no", settings_of("both")), settings_of("both_five")),
+          grepl("max_iter=10000;tol=0.0001;gamma_tol=0.001;min_exposure_z=6;start=both;both_on_disagree=mask;se=auto;", settings_of("both"), fixed = TRUE),
+          identical(fmmr_lines("robust_se"), fmmr_lines("five_se")), !identical(fmmr_lines("robust_se"), fmmr_lines("both")),
+          grepl("start=both;both_on_disagree=mask;se=standard;", settings_of("robust_se"), fixed = TRUE),
+          all(read_out("robust_se", exposure = NULL)$se_type == "standard"),
+          any(grepl("--fmmr-robust sets --fmmr-start both, --fmmr-gamma-tol 1e-3, --fmmr-max-iter 10000, --fmmr-se auto, --fmmr-min-exposure-z 6",
+                    readLines("both.log"), fixed = TRUE)),
+          any(grepl("--fmmr-robust: given on the command line and kept: --fmmr-se", readLines("robust_se.log"), fixed = TRUE)))
 # rho is 0.61 here, so the automatic rule takes the conservative variance.
 stopifnot(abs(rho) >= 0.5)
-for (exposure in c("X", "Y")) check_fit("default", exposure, min_z = 6, se_type = "conservative")
-dflt <- read_out("default", exposure = NULL)
+for (exposure in c("X", "Y")) check_fit("both", exposure, min_z = 6, se_type = "conservative")
+dflt <- read_out("both", exposure = NULL)
 stopifnot(all(dflt$start %in% c("ratio", "zero")), all(dflt$start_converged == 1), all(dflt$niter_start >= 1),
           all(is.finite(dflt$gamma_alt)), all(is.finite(dflt$elbo_alt)), all(dflt$converged_alt %in% 0:1),
           all(dflt$elbo_shifted >= dflt$elbo_alt - 1e-6))
 # Each start alone gives one of the two fits; 'both' keeps the higher ELBO (ratio on a tie).
 starts <- c("ratio", "zero")
-for (start in starts) run(paste0("start_", start), c("--fmmr-start", start, "--output-lbf"), legacy = FALSE)
+for (start in starts) run(paste0("start_", start), c("--fmmr-start", start, "--output-lbf"), robust = TRUE)
 single <- lapply(setNames(starts, starts), function(start) read_out(paste0("start_", start), exposure = NULL))
 for (i in 1:2) {
     used <- dflt$start[i]
@@ -255,14 +292,14 @@ for (i in 1:2) {
               dflt$converged_alt[i] == single[[other]]$converged[i],
               if (used == "zero") dflt$elbo_shifted[i] > dflt$elbo_alt[i] + 1e-6 else TRUE)
 }
-cat(sprintf("default start, exposure %s: start %s, gamma %.6f (other start %.6f), status %s, %d sweeps, flags %s\n",
+cat(sprintf("two starts, exposure %s: start %s, gamma %.6f (other start %.6f), status %s, %d sweeps, flags %s\n",
             dflt$exposure, dflt$start, dflt$gamma, dflt$gamma_alt, dflt$fit_status, dflt$niter, dflt$flags), sep = "")
 
 # Headline SE: the same fit with each --fmmr-se value differs only in se_type, SE and
 # interval. The automatic rule switches on |rho| >= 0.5 (--fmmr-rho sets rho).
 se_cols <- c("corrected_se", "ci95_low", "ci95_high", "se_type")
 se_run <- function(prefix, extra) {
-    run(prefix, c("--fmmr-direction", "forward", "--output-lbf", extra), legacy = FALSE)
+    run(prefix, c("--fmmr-direction", "forward", "--output-lbf", extra), robust = TRUE)
     read_out(prefix)
 }
 se_std <- se_run("se_standard", c("--fmmr-se", "standard"))
@@ -271,7 +308,7 @@ check_fit("se_standard", "X", min_z = 6)
 check_fit("se_conservative", "X", min_z = 6, se_type = "conservative")
 other <- setdiff(names(dflt), se_cols)
 chr_flags <- function(d) { d$flags <- as.character(d$flags); d } # an all-NA column reads as logical
-stopifnot(identical(chr_flags(se_con), chr_flags(read_out("default"))), identical(se_std[other], se_con[other]),
+stopifnot(identical(chr_flags(se_con), chr_flags(read_out("both"))), identical(se_std[other], se_con[other]),
           se_std$fit_status == "converged", se_std$corrected_se < se_con$corrected_se,
           abs(se_con$gamma_total_var_conservative / se_con$gamma_total_var - 1) > 0.05)
 for (case in list(list("0.49", "standard"), list("0.5", "conservative"), list("-0.3", "standard"),
@@ -283,22 +320,31 @@ for (case in list(list("0.49", "standard"), list("0.5", "conservative"), list("-
 }
 
 # The reverse fit (exposure Y) of this forward effect: the two starts converge at
-# different slopes, so the slope is NA unless --fmmr-keep-disagree.
+# different slopes: fit_status starts_disagree, and the slope is NA unless
+# --fmmr-both-on-disagree resolve, which reports the fit with the higher ELBO.
+# (--fmmr-robust leaves --fmmr-both-on-disagree at its default, mask.)
 reverse_default <- dflt[dflt$exposure == "Y", ]
 stopifnot(reverse_default$fit_status == "starts_disagree", grepl("starts_disagree", reverse_default$flags),
           dflt$fit_status[dflt$exposure == "X"] == "converged")
-run("keep_disagree", c("--fmmr-keep-disagree", "--output-lbf"), legacy = FALSE)
-for (exposure in c("X", "Y")) check_fit("keep_disagree", exposure, min_z = 6, se_type = "conservative", keep_disagree = TRUE)
-kept <- read_out("keep_disagree", exposure = "Y")
-stopifnot(kept$fit_status == "converged", kept$mr_slope == kept$gamma, kept$gamma == reverse_default$gamma,
-          identical(kept$flags, reverse_default$flags))
+stopifnot(is.na(reverse_default$mr_slope), is.na(reverse_default$corrected_se))
+run("resolve", c("--fmmr-both-on-disagree", "resolve", "--output-lbf"), robust = TRUE)
+for (exposure in c("X", "Y")) check_fit("resolve", exposure, min_z = 6, se_type = "conservative", resolve = TRUE)
+kept <- read_out("resolve", exposure = "Y")
+stopifnot(kept$fit_status == "starts_disagree", kept$mr_slope == kept$gamma, kept$gamma == reverse_default$gamma,
+          kept$elbo_shifted >= kept$elbo_alt, is.finite(kept$corrected_se), is.finite(kept$outcome_local_var),
+          identical(kept$flags, reverse_default$flags),
+          # the direction whose starts agree is the same with mask and resolve
+          identical(chr_flags(read_out("resolve")), chr_flags(read_out("both"))),
+          grepl("start=both;both_on_disagree=resolve;", read_table_out("resolve", ".locus.tsv")$settings_fmmr, fixed = TRUE),
+          grepl("start=both;both_on_disagree=mask;", read_table_out("both", ".locus.tsv")$settings_fmmr, fixed = TRUE))
+run("mask", c("--fmmr-both-on-disagree", "mask", "--output-lbf"), robust = TRUE)
+stopifnot(identical(fmmr_lines("mask"), fmmr_lines("both")))
 
 # Reference comparisons for convergence at a specific sweep and for the final fit.
 run("sweep", c("--fmmr-max-iter", "3"))
 early <- read_out("sweep")
-# The R package's stopping rule on the two new starts, for the comparison below.
-for (start in starts) run(paste0("elbo_rule_", start), c("--fmmr-start", start, "--fmmr-gamma-tol", "0",
-                                                         "--fmmr-min-exposure-z", "0"), legacy = FALSE)
+# The R package's stopping rule (the default) on the two new starts, for the comparison below.
+for (start in starts) run(paste0("elbo_rule_", start), c("--fmmr-start", start))
 
 if (!is.null(reference)) {
     for (file in list.files(file.path(reference, "R"), "\\.R$", full.names = TRUE)) source(file)
@@ -445,15 +491,17 @@ stopifnot(abs(read_out("rint")$rho-cor(adj)[1,2]) < 1e-9,
 null <- qr.resid(qr(cbind(1, C, G)), matrix(rnorm(n*2), n, 2))
 table_out(data.frame(FID=0, IID=iid, X=null[,1], Y=null[,2]), "null")
 run("uninformative", pheno="null")
-run("uninformative_default", "--output-lbf", pheno="null", legacy=FALSE)
-for (prefix in c("uninformative", "uninformative_default")) {
+run("uninformative_default", "--output-lbf", pheno="null")
+run("uninformative_both", "--output-lbf", pheno="null", robust=TRUE)
+for (prefix in c("uninformative", "uninformative_default", "uninformative_both")) {
     rn <- read_out(prefix)
     stopifnot(rn$n_active_b == 0, rn$gamma == 0, rn$gamma_var == 1e6,
               rn$gamma_total_var == 1e6, nrow(read_out(prefix, ".cs")) == 0,
               rn$fit_status == "no_exposure_signal", rn$converged == 1,
               all(is.na(rn[c(report_cols, variance_cols)])))
 }
-for (exposure in c("X", "Y")) check_fit("uninformative_default", exposure, min_z = 6)
+for (exposure in c("X", "Y")) check_fit("uninformative_default", exposure)
+for (exposure in c("X", "Y")) check_fit("uninformative_both", exposure, min_z = 6)
 
 # Orthogonal exposure noise and rho=0 isolate a purely direct outcome signal.
 table_out(data.frame(FID=0, IID=iid, X=null[,1], Y=null[,2] + G[,1]), "direct_only")
@@ -474,7 +522,7 @@ table_out(data.frame(FID=0, IID=iid, X=null[,1], Y=.6*null[,1] + null[,2] + G[,1
 for (start in c("both", "ratio", "zero", "reference")) {
     prefix <- paste0("outcome_only_", start)
     run(prefix, c("--fmmr-start", start, "--fmmr-direction", "forward", "--output-lbf"),
-        pheno="outcome_only", legacy=FALSE)
+        pheno="outcome_only", robust=TRUE)
     oo <- read_out(prefix)
     stopifnot(abs(oo$rho) > .3, abs(oo$lead_z_x) < 1e-6, oo$fit_status == "no_exposure_signal",
               oo$n_active_b == 0, oo$n_cs_a >= 1, oo$gamma == 0, oo$gamma_var == 1e6, oo$converged == 1,
@@ -551,22 +599,28 @@ run("bad", c("--fmmr-rho", "1"), ok=FALSE)
 run("bad_direction", c("--fmmr-direction", "invalid"), ok=FALSE)
 # A bad value of an FMMR option stops the run before any output file is opened, and
 # the message names the option.
-for (bad in list(c("--fmmr-start", "susie"), c("--fmmr-gamma-tol", "-1"), c("--fmmr-min-exposure-z", "-1"),
+for (bad in list(c("--fmmr-start", "susie"), c("--fmmr-both-on-disagree", "keep"), c("--fmmr-gamma-tol", "-1"), c("--fmmr-min-exposure-z", "-1"),
                  c("--fmmr-se", "robust"), c("--fmmr-residual", "susie"), c("--fmmr-rho", "''"))) {
     prefix <- paste0("bad", gsub("-", "_", bad[1]))
-    run(prefix, bad, ok=FALSE, legacy=FALSE)
+    run(prefix, bad, ok=FALSE)
     stopifnot(any(grepl(bad[1], readLines(paste0(prefix, ".log")), fixed = TRUE)),
               !length(list.files(pattern = paste0("^", prefix, "\\..*gz$"))))
 }
 # FMMR options without --fmmr are reported and ignored.
 run_twotraits(exe, "no_fmmr", c("--pgen", "sim.bed", "--psam", "sim.psam", "--pivar", "idx.gz", "--pheno", "pheno",
                                 "--cov", "cov", "--region", "1:1-5", "--trait1", "X", "--trait2", "Y",
-                                "--fmmr-start", "ratio", "--fmmr-max-iter", "5", "--fmmr-keep-disagree",
+                                "--fmmr-start", "ratio", "--fmmr-max-iter", "5", "--fmmr-both-on-disagree", "resolve",
                                 "--fmmr-se", "standard", "--fmmr-residual", "estimate"))
-stopifnot(any(grepl("--fmmr-start, --fmmr-max-iter, --fmmr-keep-disagree, --fmmr-se, --fmmr-residual given without --fmmr", readLines("no_fmmr.log"), fixed = TRUE)),
+stopifnot(any(grepl("--fmmr-start, --fmmr-max-iter, --fmmr-both-on-disagree, --fmmr-se, --fmmr-residual given without --fmmr", readLines("no_fmmr.log"), fixed = TRUE)),
           !file.exists("no_fmmr.fmmr.tsv.gz"))
 table_out(data.frame(FID=0, IID=iid, X=x, Y=x), "duplicate")
-run("collinear", pheno="duplicate", ok=FALSE)
+# Collinear traits: FinemappingMR is skipped (exit status 0, header-only files and a
+# status row with the reason), not aborted. tests/isolation.R has the full checks.
+run("collinear", pheno="duplicate")
+collinear_status <- read_table_out("collinear", ".status.tsv")
+stopifnot(nrow(read_table_out("collinear", ".fmmr.tsv.gz")) == 0,
+          collinear_status$status[collinear_status$method == "fmmr"] == "skipped",
+          collinear_status$reason[collinear_status$method == "fmmr"] == "singular_trait_correlation")
 
 # With one SNP its assignment is certain. Independently sample both Normal
 # effect posteriors and the conditional outcome effect through the exposure.

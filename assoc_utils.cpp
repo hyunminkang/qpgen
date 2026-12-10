@@ -1501,6 +1501,7 @@ bool ind_assoc_input::load_pheno_cov_matrices(const char* phef, const char* phen
     }
 
     // perform covariate adjustment
+    pheno_ss_raw = pheno_matrix.pheno_mat.colwise().squaredNorm();
     n_cov_df = 0;
     cov_resid.reset();
     pheno_transformed_after_cov = false;
@@ -1531,6 +1532,8 @@ bool ind_assoc_input::load_pheno_cov_matrices(const char* phef, const char* phen
         Eigen::RowVectorXd means = pheno_matrix.pheno_mat.colwise().mean();
         pheno_matrix.pheno_mat.rowwise() -= means;
     }
+
+    pheno_ss_adj = pheno_matrix.pheno_mat.colwise().squaredNorm();
 
     // LOCO adjustment, following REGENIE step 2 (Pheno.cpp residualize_phenotypes,
     // Data.cpp compute_res):

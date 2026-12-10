@@ -605,7 +605,7 @@ Result fit(const VectorXd& zx, const VectorXd& zy, const MatrixXd& ld,
     // Two converged starts at different slopes: the reported fit is one of two modes.
     out.starts_disagree = out.converged && out.converged_alt && std::isfinite(out.gamma_alt) &&
                           std::abs(g - out.gamma_alt) > std::sqrt(out.total_var);
-    if (out.starts_disagree && !opt.keep_disagree && !std::strcmp(out.status, "converged"))
+    if (out.starts_disagree && !std::strcmp(out.status, "converged"))
         out.status = "starts_disagree";
     out.exposure_local_var = exposure.summarize();
     out.outcome_mediated_var = mediated.summarize();

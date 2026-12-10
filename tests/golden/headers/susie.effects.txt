@@ -1,0 +1,1 @@
+#trait	region	n	n_region_vars	n_usable	signal_id	status	cs_id	prior_variance	effect_lbf	lead_variant	lead_alpha	candidate_set_size	coverage	min_abs_ld	duplicate_of	niter	converged	elbo	sigma2	var_y	residual_mode	n_active	n_cs

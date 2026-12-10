@@ -1,0 +1,1 @@
+#exposure	outcome	region	signal_type	signal_id	status	duplicate_of	candidate_set_size	coverage	min_abs_ld	prior_variance	component_lbf	lead_variant	lead_prob	lead_conditional_effect	lead_conditional_sd

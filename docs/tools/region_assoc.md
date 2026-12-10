@@ -154,7 +154,7 @@ about 3 s for the first trait.
 * `--susie` : Run SuSiE fine-mapping for each tested trait in the region (default: off). Without this flag only the marginal association file is written.
 * `--susie-L` : Maximum number of causal single effects (default: 10). Effectively capped at the number of variants in the region.
 * `--susie-max-iter` : Maximum number of IBSS iterations (default: 100).
-* `--susie-tol` : Convergence tolerance for the SuSiE objective (default: 1e-3). For `--unmappable-effects inf` and `ash`, which converge on PIPs (`inf`) or `alpha` (`ash`) rather than the ELBO, a default of 1e-4 is used instead, matching `susieR`.
+* `--susie-tol` : Convergence tolerance for the SuSiE objective (default: 1e-3). Standard SuSiE stops when the evidence lower bound (ELBO) changes by less than this value between two sweeps (an absolute change, as `susieR`). For `--unmappable-effects inf` and `ash`, which converge on PIPs (`inf`) or `alpha` (`ash`) rather than the ELBO, a default of 1e-4 is used instead, matching `susieR`.
 * `--susie-coverage` : Target coverage of the credible sets (default: 0.95).
 * `--susie-min-abs-corr` : Minimum purity, i.e. the minimum absolute pairwise correlation among the members of a credible set, required to report it (default: 0.5). Sets below this threshold are dropped, as are duplicate sets.
 * `--susie-no-standardize` : Do not standardize genotype columns to unit variance before fitting. Columns are still mean-centered.
@@ -214,8 +214,24 @@ are several times slower for regions with thousands of variants.
 The backend actually loaded is detected at run time. It is shown in `region-assoc --help` (under
 `--threads`) and logged as `SuSiE linear algebra: <backend> (threads: N)` when `inf`/`ash` runs.
 
-As in `susieR`, single effects whose estimated prior variance is ~0 (`V <= 1e-9`) are treated
-as inactive: they contribute neither to the reported PIPs nor to credible sets.
+Single effects whose estimated prior variance is ~0 are treated as inactive: they contribute
+neither to the reported PIPs nor to credible sets. For standard SuSiE the threshold is relative,
+`V <= 1e-9 × var(y)` per unit of the typical (median) genotype column scale, which is `susieR`'s
+`V <= 1e-9` for a trait of unit variance and standardized genotypes. `inf` and `ash` keep the
+absolute threshold `V <= 1e-9`.
+
+**Convergence and trait units (standard SuSiE).** Each sweep computes the ELBO at the residual
+variance used in that sweep, and the fit stops at the first sweep whose ELBO differs from the
+previous one by less than `--susie-tol`, within `--susie-max-iter` sweeps; as in `susieR`, the
+residual variance is not updated on the converging sweep. The prior variance of each single
+effect is estimated over a search interval derived from the data (from the largest
+`betahat_j^2 - s2_j` downward, on a log grid with each local maximum refined), not over a fixed
+range. Together with the relative inactivity threshold, this makes the results independent of the
+units of the phenotype: multiplying a trait by a constant leaves PIPs, `alpha`, credible sets and
+log Bayes factors unchanged and scales `mu` by that constant (`mu2` by its square), and a
+rescaling shifts the ELBO by a constant, so the fit stops at the same sweep. `tests/susie_coloc.R`
+(check `R1`) verifies this for `region-assoc --susie`. The prior-variance search of `inf` and
+`ash` is over a fixed range ([0, 1]) and is not unit-free.
 
 Two options exist for diagnostics, and are ignored unless `--unmappable-effects ash` is given:
 

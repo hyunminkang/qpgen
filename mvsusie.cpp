@@ -135,6 +135,7 @@ void clear_signal(Result& res, int l) {
     res.location.lbf_variable.row(l).setZero();
     res.location.lbf(l) = 0;
     res.pattern_prob.row(l).setConstant(std::numeric_limits<double>::quiet_NaN());
+    res.pattern_lbf.row(l).setConstant(std::numeric_limits<double>::quiet_NaN());
     res.lfsr.row(l).setConstant(std::numeric_limits<double>::quiet_NaN());
     res.lbf_trait.row(l).setZero();
     res.assignment.row(l).setZero();
@@ -164,6 +165,7 @@ bool update_signal(Result& res, int l, const MatrixXd& score, const Eigen::Array
     auto lbf = res.location.lbf_variable.row(l);
     lbf.setConstant(neg_inf);
     MatrixXd log_weights(K, p);
+    MatrixXd pattern_logbf = MatrixXd::Constant(K, p, neg_inf); // the same without the pattern weight
     const Vector2d residual_variance = chol.rowwise().squaredNorm();
     // prior variance of each trait's coefficient, averaged over the patterns
     Vector2d trait_prior = Vector2d::Zero();
@@ -172,10 +174,16 @@ bool update_signal(Result& res, int l, const MatrixXd& score, const Eigen::Array
     for (int j = 0; j < p; ++j) {
         if (d(j) == 0) continue;
         const Vector2d x = score.row(j).transpose();
-        for (int k = 0; k < K; ++k)
-            log_weights(k, j) = prior[k].log_weight + update_pattern(prior[k], x, d(j), scale).lbf;
+        for (int k = 0; k < K; ++k) {
+            pattern_logbf(k, j) = update_pattern(prior[k], x, d(j), scale).lbf;
+            log_weights(k, j) = prior[k].log_weight + pattern_logbf(k, j);
+        }
         const double peak = log_weights.col(j).maxCoeff();
         lbf(j) = peak + std::log((log_weights.col(j).array() - peak).exp().sum());
+    }
+    for (int k = 0; k < K; ++k) {
+        const double top = pattern_logbf.row(k).maxCoeff();
+        res.pattern_lbf(l, k) = top + std::log((pattern_logbf.row(k).array() - top).exp().sum() / n_usable);
     }
     const double peak = lbf.maxCoeff();
     VectorXd location = (lbf.array() - peak).exp().transpose();
@@ -326,6 +334,7 @@ Result fit(susie::SusieDesign& design, const MatrixXd& Y, const MatrixXd& XtY,
     loc.lbf_variable = MatrixXd::Zero(L, p);
     loc.lbf = VectorXd::Zero(L);
     out.pattern_prob = MatrixXd::Zero(L, patterns.size());
+    out.pattern_lbf = MatrixXd::Constant(L, patterns.size(), std::numeric_limits<double>::quiet_NaN());
     out.lfsr = MatrixXd::Zero(L, 2);
     out.lbf_trait = MatrixXd::Zero(L, 2);
     out.assignment = MatrixXd::Zero(L, p);
@@ -343,6 +352,26 @@ Result fit(susie::SusieDesign& design, const MatrixXd& Y, const MatrixXd& XtY,
     const bool use_gram = (design.has_XtX() && p < 2 * static_cast<long long>(n)) || (p <= n && p <= gram_max_p);
     const MatrixXd& projection = use_gram ? design.XtX() : design.X();
     const int rows = projection.rows();
+    // Unstandardized design: X D^-1 and D^-1 X'X D^-1 are applied as products
+    // with D^-1 (the inverse column SDs), so no scaled copy of X or X'X is made.
+    const bool scaled = options.col_sd.size() > 0;
+    Eigen::ArrayXd inv_sd, scaled_xtx;
+    if (scaled) {
+        if (options.col_sd.size() != p || !options.col_sd.allFinite() || options.col_sd.minCoeff() < 0)
+            error("mvSuSiE: invalid column scales of the design");
+        inv_sd = (options.col_sd.array() > 0).select(options.col_sd.array().inverse(), 0.0);
+        scaled_xtx = design.xtx() * inv_sd.square();
+    }
+    const Eigen::ArrayXd& xtx = scaled ? scaled_xtx : design.xtx();
+    const auto project = [&](const MatrixXd& coefficients, MatrixXd& result) {
+        if (!scaled) {
+            result.noalias() = projection * coefficients;
+            return;
+        }
+        const MatrixXd per_allele = inv_sd.matrix().asDiagonal() * coefficients;
+        result.noalias() = projection * per_allele;
+        if (use_gram) result = inv_sd.matrix().asDiagonal() * result;
+    };
     // b[l]: posterior mean coefficients; projected[l] = X'X b[l] (Gram) or X b[l];
     // bxxb[l] = E[b_l' X'X b_l].
     std::vector<MatrixXd> projected(L, MatrixXd::Zero(rows, 2));
@@ -353,7 +382,7 @@ Result fit(susie::SusieDesign& design, const MatrixXd& Y, const MatrixXd& XtY,
         for (int j = 0; j < p; ++j)
             if (design.xtx()(j) == 0) b[l].row(j).setZero();
         loc.V(l) = options.init_V(l);
-        projected[l].noalias() = projection * b[l];
+        project(b[l], projected[l]);
     }
     MatrixXd any_snp = MatrixXd::Zero(p, L);
     VectorXd b_at_partial = VectorXd::Zero(L);
@@ -373,9 +402,10 @@ Result fit(susie::SusieDesign& design, const MatrixXd& Y, const MatrixXd& XtY,
                 score = XtY - total;
             else
                 score = design.crossprod(Y - total);
+            if (scaled && !use_gram) score = inv_sd.matrix().asDiagonal() * score;
             const MatrixXd score_whitened = score * whiten.transpose();
             VectorXd nonnull(p);
-            if (!update_signal(out, l, score_whitened, design.xtx(), prior, chol, n_usable, i >= 10, b_whitened,
+            if (!update_signal(out, l, score_whitened, xtx, prior, chol, n_usable, i >= 10, b_whitened,
                                nonnull, second_moment, corrections)) {
                 if (!options.soft_fail) error("mvSuSiE: non-finite posterior moment in signal %d", l + 1);
                 out.failure = "non-finite posterior moment in signal " + std::to_string(l + 1);
@@ -385,7 +415,7 @@ Result fit(susie::SusieDesign& design, const MatrixXd& Y, const MatrixXd& XtY,
             b_at_partial(l) = (b_whitened.array() * (XtW - score_whitened).array()).sum();
             b[l].noalias() = b_whitened * chol.transpose();
             bxxb[l] = chol * second_moment * chol.transpose();
-            projected[l].noalias() = projection * b[l];
+            project(b[l], projected[l]);
             total += projected[l];
         }
 

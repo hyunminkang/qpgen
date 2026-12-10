@@ -1,0 +1,1 @@
+#trait1	trait2	region	variant	pip_any	pip_trait1	pip_trait2	pip_both_traits	pip_any_all	lfsr_trait1	lfsr_trait2	mean_beta_trait1	mean_beta_trait2	cs_ids	REF	ALT	ALT_AF	MAF	ALT_AC	AN	n_genotyped	n_fit	marginal_beta_trait1	marginal_se_trait1	marginal_log10p_trait1	marginal_beta_trait2	marginal_se_trait2	marginal_log10p_trait2	geno_sd

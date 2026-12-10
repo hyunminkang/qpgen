@@ -166,15 +166,19 @@ mvs_fit <- function(s, U = mvs_canonical(), w = rep(1 / length(U), length(U)),
     alpha <- nonnull <- lbfv <- matrix(0, L, p); pat <- matrix(NA, L, K, dimnames = list(NULL, names(U)))
     lfsr <- matrix(NA, L, 2); mean <- sd <- array(0, c(L, p, 2)); tact <- array(0, c(L, p, 2))
     lbf_trait <- matrix(NA, L, 2); clfsr <- array(1, c(L, p, 2)); assignment <- matrix(0, L, p)
+    # log BF of the single effect under each pattern alone (no pattern weight):
+    # lbf[l] = lse(log w + pattern_lbf[l, ]), pattern[l, ] = w * exp(pattern_lbf[l, ] - lbf[l])
+    plbf <- matrix(NA, L, K, dimnames = list(NULL, names(U)))
     for (l in live) {
         r <- S[[l]]
+        plbf[l, ] <- apply(r$ll + logpi, 2, .mvs_lse)
         nonnull[l, ] <- r$nonnull; alpha[l, ] <- r$nonnull / sum(r$nonnull); lbfv[l, ] <- r$lbf_variable
         pat[l, ] <- r$pattern; lfsr[l, ] <- r$lfsr; mean[l, , ] <- r$mean; sd[l, , ] <- r$sd; tact[l, , ] <- r$trait_act
         lbf_trait[l, ] <- r$lbf_trait; clfsr[l, , ] <- r$clfsr; assignment[l, ] <- r$loc
     }
     lbf[-live] <- 0
     f <- list(V = V, lbf = lbf, alpha = alpha, nonnull = nonnull, trait_active = tact, lbf_variable = lbfv,
-              pattern = pat, lfsr = lfsr, lbf_trait = lbf_trait, clfsr = clfsr, assignment = assignment, mean = mean, sd = sd, elbo = elbo, niter = it, converged = conv,
+              pattern = pat, pattern_lbf = plbf, lfsr = lfsr, lbf_trait = lbf_trait, clfsr = clfsr, assignment = assignment, mean = mean, sd = sd, elbo = elbo, niter = it, converged = conv,
               Sigma = Sigma, ERR = ERR, w = w, B = B)
     c(f, mvs_snp(f, s))
 }

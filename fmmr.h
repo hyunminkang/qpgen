@@ -24,20 +24,22 @@ enum class Residual { total, estimate };
 
 struct Options {
     int Lx = 10, Ly = 10;
-    int max_iter = 10000, samples = 1000, seed = 1;
+    int max_iter = 1000, samples = 1000, seed = 1;
     double tol = 1e-4;
     bool output_lbf = false; // retain each family's L x p SNP log Bayes factors
-    Start start = Start::both;
+    Start start = Start::reference;
     int start_max_iter = 100; // sweeps of the exposure-only pass
     // Besides the ELBO rule, a sweep must change the slope by at most gamma_tol
     // posterior SDs, with an extrapolated remaining change of at most
     // gamma_rem_tol SDs. gamma_tol = 0 leaves the ELBO rule alone.
-    double gamma_tol = 1e-3, gamma_rem_tol = 0.05;
-    double min_exposure_z = 6; // weak_exposure below this lead |z_x|; 0 disables
-    Se se = Se::automatic;
+    double gamma_tol = 0, gamma_rem_tol = 0.05;
+    double min_exposure_z = 0; // weak_exposure below this lead |z_x|; 0 disables
+    Se se = Se::standard;
     Residual residual = Residual::total;
-    // Keep status converged when the two starts of Start::both end at different slopes.
-    bool keep_disagree = false;
+    // Start::both, status starts_disagree: report the slope, SE, interval and
+    // variance decomposition of the fit with the higher ELBO instead of NA.
+    // The status stays starts_disagree.
+    bool resolve_disagree = false;
 };
 
 // Posterior mean and equal-tail 95% interval.
@@ -77,7 +79,7 @@ struct Result {
     bool converged_alt;
     int lead; // variant with the largest |z_x|
     // Both starts converged, more than sqrt(total_var) apart. The status is then
-    // starts_disagree unless an earlier status applies or Options::keep_disagree.
+    // starts_disagree unless an earlier status applies.
     bool starts_disagree;
     bool conservative_se; // the headline SE is sqrt(conservative_var)
     // Noise covariance of the fit: 1, 1, rho in Residual::total, the last

@@ -18,8 +18,12 @@ fit <- function(name, tag, extra = character(), ok = TRUE, direction = "forward"
                                  "--pivar", paste0(name, "_idx.gz"), "--pheno", pheno,
                                  "--region", "1:1-100000", "--trait1", "X", "--trait2", "Y", "--fmmr",
                                  "--fmmr-direction", direction, extra), ok = ok)
-    if (ok) read_out(prefix, ".fmmr.tsv.gz")
+    if (!identical(ok, FALSE)) read_out(prefix, ".fmmr.tsv.gz")
 }
+# --fmmr-robust (two starts, slope criteria, automatic SE, exposure gate; the defaults
+# are the R package's settings): the fixtures below were chosen with it, and the
+# degenerate fit must not warn about the exposure-only pass of its two starts.
+both <- "--fmmr-robust"
 has_flag <- function(r, flag) flag %in% strsplit(as.character(r$flags), ",", fixed = TRUE)[[1]]
 exposure_set <- function(prefix) {
     cs <- read_out(prefix, ".fmmr.cs.tsv.gz")
@@ -41,8 +45,8 @@ for (seed in c(801, 805, 806)) {
     iid <- write_plink1(G, prefix = name, pivar = paste0(name, "_idx"))
     write_table(data.frame(FID = 0, IID = iid, X = x, Y = y), paste0(name, ".pheno"))
     fixtures[[name]] <- list(G = G, x = x, y = y)
-    tot <- fit(name, "total")
-    est <- fit(name, "estimate", c("--fmmr-residual", "estimate"))
+    tot <- fit(name, "total", both)
+    est <- fit(name, "estimate", c(both, "--fmmr-residual", "estimate"))
     cat(sprintf("%s total: gamma %.4f se %.4f n_cs_b %d | estimate: gamma %.4f se %.4f n_cs_b %d, residual %.3f %.3f corr %.3f, %d sweeps\n",
                 name, tot$gamma, tot$corrected_se, tot$n_cs_b, est$gamma, est$corrected_se, est$n_cs_b,
                 est$resid_var_x, est$resid_var_y, est$resid_corr, est$niter))
@@ -95,19 +99,24 @@ check("elbo_monotone", all(is.finite(trace)) && min(diff(trace)) > -1e-6)
 fit("S801", "bad_rho", c("--fmmr-residual", "estimate", "--fmmr-rho", "0.2"), ok = FALSE)
 fit("S801", "bad_mode", c("--fmmr-residual", "susie"), ok = FALSE)
 check("option_errors", any(grepl("--fmmr-rho cannot be used with --fmmr-residual estimate", readLines("S801.bad_rho.log"))) &&
-      any(grepl("--fmmr-residual must be total or estimate", readLines("S801.bad_mode.log"))) &&
+      any(grepl("--fmmr-residual must be estimate or total", readLines("S801.bad_mode.log"))) &&
       !length(list.files(pattern = "^S801\\.bad_.*gz$")))
 std <- fit("S801", "std", c("--fmmr-residual", "estimate", "--fmmr-se", "standard"))
 check("standard_overridden", std$se_type == "conservative" &&
       any(grepl("--fmmr-se standard is ignored", readLines("S801.std.log"))))
 
 # Exposure equal to one variant up to noise of relative size 1e-5: the residual
-# variance of the exposure collapses and the fit is reported as failed, not aborted.
+# variance of the exposure collapses and the fit is reported as failed, not aborted:
+# complete files, a status row with the reason and exit status 2.
 f <- fixtures[["S801"]]
 iid <- sprintf("S%04d", seq_len(n))
 write_table(data.frame(FID = 0, IID = iid, X = as.numeric(scale(f$G[, 20])) + 1e-5 * f$x, Y = f$y), "degenerate.pheno")
-deg <- fit("S801", "degenerate", c("--fmmr-residual", "estimate", "--output-lbf"), pheno = "degenerate.pheno")
-deg_tot <- fit("S801", "degenerate_total", pheno = "degenerate.pheno")
+deg <- fit("S801", "degenerate", c(both, "--fmmr-residual", "estimate", "--output-lbf"), pheno = "degenerate.pheno", ok = 2)
+deg_status <- read_out("S801.degenerate", ".status.tsv")
+check("failed_status", deg_status$status[deg_status$method == "fmmr"] == "failed" &&
+      deg_status$reason[deg_status$method == "fmmr"] == "singular_residual_covariance" &&
+      deg_status$status[deg_status$method == "assoc"] == "ok")
+deg_tot <- fit("S801", "degenerate_total", both, pheno = "degenerate.pheno")
 check("pd_guard", deg$fit_status == "failed" && is.na(deg$gamma) && is.na(deg$mr_slope) && is.na(deg$resid_var_x) &&
       deg$residual_mode == "estimate" && is.finite(deg$lead_z_x) && is.finite(deg$wald_ratio) &&
       any(grepl("residual covariance not positive definite", readLines("S801.degenerate.log"))) &&
@@ -120,4 +129,12 @@ check("failed_files", nrow(deg_lbf) == 2 * p && all(table(deg_lbf$signal_type) =
       all(is.na(deg_lbf[, -(1:5)])) && length(unique(field_counts("S801.degenerate.fmmr.lbf.tsv.gz"))) == 1 &&
       nrow(read_out("S801.degenerate", ".fmmr.components.tsv.gz")) == 0 && is.na(deg$start) &&
       !any(grepl("exposure-only pass of the start did not converge", readLines("S801.degenerate.log"))))
+# The locus file repeats the row of the failed direction: status failed, NA fit columns.
+deg_locus <- read.delim("S801.degenerate.locus.tsv", check.names = FALSE, stringsAsFactors = FALSE)
+check("failed_locus", {
+    d <- if (deg$exposure[1] == "X") "fmmr_fwd_" else "fmmr_rev_"
+    deg_locus[[paste0(d, "status")]] == "failed" && deg_locus[[paste0(d, "fit_status")]] == "failed" &&
+        all(is.na(deg_locus[paste0(d, c("gamma", "mr_slope", "corrected_se", "n_cs_b", "n_cs_a", "niter", "converged", "resid_var_x"))])) &&
+        deg_locus$fmmr_residual_mode == "estimate" && isTRUE(all.equal(deg_locus$fmmr_rho, deg$rho, tolerance = 1e-11))
+})
 finish_checks("fmmr_residual")

@@ -487,7 +487,7 @@ static double susie_inf_optimize_V(const ArrayXd& pw, const ArrayXd& res,
 // SusieDesign: trait-independent, region-level work
 // ---------------------------------------------------------------------------
 
-SusieDesign::SusieDesign(MatrixXd&& X, bool standardize) : X_(std::move(X)) {
+SusieDesign::SusieDesign(MatrixXd&& X, bool standardize) : X_(std::move(X)), standardized_(standardize) {
     const int n = (int)X_.rows();
     const int p = (int)X_.cols();
     xtx_.setZero(p);

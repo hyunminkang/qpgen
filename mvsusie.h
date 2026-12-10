@@ -28,12 +28,23 @@ struct FitOptions {
     // Return a non-finite posterior moment or ELBO in Result::failure instead of
     // calling error(); the other fields of that Result are then not usable.
     bool soft_fail = false;
+    // Empty: the design is standardized. Otherwise the SD (n - 1) of every design
+    // column (0 for an unusable one): the fit then runs on the standardized
+    // columns without forming them, and XtY, init_b and the results are in their units.
+    Eigen::VectorXd col_sd;
 };
 
 struct Result {
     // Location-only SuSiE fields used by qpgen's CS and PIP routines.
     susie::SusieFit location{};
     Eigen::MatrixXd pattern_prob;    // signal x covariance pattern
+    // signal x covariance pattern: log BF of the single effect when it has that
+    // pattern alone (uniform location prior, the prior scale of the last update,
+    // no pattern weight). With normalised weights w,
+    //   location.lbf(l) = log sum_k w_k exp(pattern_lbf(l,k)),
+    //   pattern_prob(l,k) = w_k exp(pattern_lbf(l,k) - location.lbf(l)).
+    // Also filled for a pattern of weight 0; NaN for a signal that is switched off.
+    Eigen::MatrixXd pattern_lbf;
     Eigen::MatrixXd mean[2], sd[2];  // signal x SNP, conditional on its location
     Eigen::MatrixXd trait_alpha[2];  // Pr(location=j, coefficient for trait t is nonzero)
     Eigen::MatrixXd lfsr;            // signal x trait, location-averaged local false sign rate

@@ -113,11 +113,14 @@ sim_geno <- function(n, p, ar = 0.95, maf = c(0.1, 0.5), block = p, proxy = NULL
 }
 
 # Runs 'qpgentools region-assoc-twotraits <args> --out prefix'; stops with the log
-# when the exit status is not the expected one. Returns the status.
-run_twotraits <- function(exe, prefix, args, ok = TRUE) {
+# when the exit status is not the expected one. ok: TRUE (status 0), FALSE (any
+# non-zero status), the exact status expected, or NA (any). env: NAME=value
+# strings. Returns the status.
+run_twotraits <- function(exe, prefix, args, ok = TRUE, env = character()) {
     log <- paste0(prefix, ".log")
-    s <- system2(exe, c("region-assoc-twotraits", args, "--out", prefix), stdout = log, stderr = log)
-    if ((s == 0) != ok) stop(paste(c(sprintf("exit status %d", s), readLines(log)), collapse = "\n"))
+    s <- suppressWarnings(system2(exe, c("region-assoc-twotraits", args, "--out", prefix), stdout = log, stderr = log, env = env))
+    wrong <- if (is.na(ok)) FALSE else if (is.numeric(ok)) s != ok else (s == 0) != ok
+    if (wrong) stop(paste(c(sprintf("exit status %d", s), readLines(log)), collapse = "\n"))
     invisible(s)
 }
 
