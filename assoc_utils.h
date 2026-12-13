@@ -153,6 +153,7 @@ public:
     bool rint_before_adj; // Perform rank-based inverse normal transformation before covariate adjustment
     bool rint_after_adj;  // Perform rank-based inverse normal transformation after covariate adjustment
     bool geno_chunk_done; // true once the current region has been fully streamed
+    std::string geno_chunk_chrom; // chromosome of the region being streamed; empty when no region was given
     double min_af; // minimum allele frequency for filtering variants
     double max_af; // maximum allele frequency for filtering variants
     double min_ac; // minimum allele count for filtering variants

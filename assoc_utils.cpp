@@ -1966,6 +1966,7 @@ int32_t ind_assoc_input::load_genotype_chunk(const char* chrom, int32_t beg, int
     int32_t n_overlapping_samples = (int32_t)overlapping_sample_ids.size();
     if ( chrom != NULL ) { // start reading from a specific position
         geno_chunk_done = false;
+        geno_chunk_chrom.assign(chrom);
         if ( !mpr.read_pos(chrom, beg) ) { // no variant at/after the requested start
             geno_chunk_done = true;
         }
@@ -1998,7 +1999,10 @@ int32_t ind_assoc_input::load_genotype_chunk(const char* chrom, int32_t beg, int
     int32_t gcs[3] = {0, 0, 0};
     while ( true ) {
         const plink_var_t& var = mpr.get_current_variant();
-        if ( var.pos > end ) { // moved past the requested region
+        // A region that reaches the last variant of its chromosome must stop there: with a
+        // list of pgen files the reader continues into the next file, whose positions start
+        // again below 'end'.
+        if ( var.pos > end || ( !geno_chunk_chrom.empty() && var.schrom != geno_chunk_chrom ) ) { // moved past the requested region
             geno_chunk_done = true;
             break;
         }
