@@ -634,6 +634,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#delimiters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Delimiters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#values-and-missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Values and missing values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#categorical-and-selected-covariates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Categorical and selected covariates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#regenie-format" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -701,6 +734,10 @@
   
     
     
+      
+        
+      
+        
       
         
       
@@ -914,6 +951,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../tools/region_assoc_twotraits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    region-assoc-twotraits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../tools/match_prs_pheno/" class="md-nav__link">
         
   
@@ -922,6 +987,34 @@
     
   
     match-prs-pheno
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/match_prs_pheno_methods/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-prs-pheno methods
   
 
     
@@ -1103,6 +1196,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#delimiters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Delimiters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#values-and-missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Values and missing values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#categorical-and-selected-covariates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Categorical and selected covariates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#regenie-format" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1178,6 +1304,45 @@
 <h2 id="specifying-phenotype-or-covariate-files">Specifying phenotype or covariate files<a class="headerlink" href="#specifying-phenotype-or-covariate-files" title="Permanent link">&para;</a></h2>
 <p>In <code>qpgentools</code>, many commands that accepted this modified PLINK2 format, including 
 <code>qpgentools pair-assoc</code>, <code>qpgentools pair-prs</code>, and <code>qpgentools rect-assoc</code>, can accept the phenotype or covariate files in the above formats. The formats can be specified using the <code>--pheno-format</code> or <code>--cov-format</code> options.</p>
+<h2 id="delimiters">Delimiters<a class="headerlink" href="#delimiters" title="Permanent link">&para;</a></h2>
+<p>Phenotype, covariate and PRS matrices, and the other input tables (pair files, <code>--sample</code>,
+trait and variant lists), are <strong>tab-delimited</strong>. A field may then contain spaces, e.g. a trait
+name such as <code>IL6 (pg/ml)</code>. Each command takes <code>--space-delim</code> for files delimited by single
+spaces instead; the two are never mixed. A header that splits into too few fields stops the run
+with an error that names the delimiter in effect.</p>
+<p>Genotype files (<code>.psam</code>, <code>.fam</code>, <code>.pvar</code>) and REGENIE files (<code>.loco</code>, <code>*_pred.list</code>) follow their
+own formats and are not affected.</p>
+<h2 id="values-and-missing-values">Values and missing values<a class="headerlink" href="#values-and-missing-values" title="Permanent link">&para;</a></h2>
+<p>Every value must be a number, except in categorical covariates (below) and in covariate columns
+not selected with <code>--cov-names</code>. A value that is not a number (for example sex coded as <code>XX</code>/<code>XY</code>
+without <code>--cat-cov-names sex</code>) stops the run with an error, instead of being read as <code>0</code> as in
+earlier versions.</p>
+<p><code>pair-assoc</code>, <code>rect-assoc</code>, <code>region-assoc</code> and <code>match-prs-pheno</code> take <code>--missing-str</code> (default <code>NA</code>):
+a comma-separated list of strings that mark missing values. See each command's page for how
+missing values are handled; <code>rect-assoc</code> stops on any missing value.</p>
+<h2 id="categorical-and-selected-covariates">Categorical and selected covariates<a class="headerlink" href="#categorical-and-selected-covariates" title="Permanent link">&para;</a></h2>
+<p><code>pair-assoc</code>, <code>rect-assoc</code>, <code>region-assoc</code> and <code>match-prs-pheno</code> follow REGENIE's covariate options:</p>
+<ul>
+<li><code>--cov-names</code> (REGENIE <code>--covarColList</code>) selects the covariate columns to use, e.g.
+  <code>--cov-names "age,PC{1:10}"</code>; <code>PC{1:10}</code> expands to <code>PC1,...,PC10</code>. Columns in <code>--cat-cov-names</code>
+  are always used. The other columns are ignored, are not parsed, and their missing values do not
+  exclude samples. Without <code>--cov-names</code>, every column is used.</li>
+<li><code>--cat-cov-names</code> (REGENIE <code>--catCovarList</code>) lists categorical covariates. Their values may be any
+  strings, e.g. <code>XX</code>/<code>XY</code> or batch labels. After the samples are matched across the input files, a
+  covariate with L observed levels is replaced by L-1 indicator columns named <code>&lt;covariate&gt;_&lt;level&gt;</code>.
+  The levels are sorted as strings and the first is the reference. Which level is the reference
+  does not change any result, because the model has an intercept. A level that only excluded
+  samples have is not counted. A covariate with a single level is dropped with a warning, and
+  <code>--max-cat-levels</code> (REGENIE <code>--maxCatLevels</code>, default 10) caps the number of levels.</li>
+<li>A missing value (<code>--missing-str</code>) in a used categorical covariate is a missing covariate:
+  <code>pair-assoc</code> excludes the sample, and <code>rect-assoc</code> and <code>region-assoc</code> stop. <code>match-prs-pheno</code>
+  excludes the sample, or with <code>--cov-impute-mean</code> imputes each indicator column with the level
+  frequencies.</li>
+</ul>
+<p>For example, with the MAGE covariate file, where sex is stored as <code>XX</code>/<code>XY</code>:</p>
+<div class="highlight"><pre><span></span><code>qpgentools pair-assoc ... --cov eQTL_covariates.tab.gz --cov-format tsv-sample-col \
+    --cat-cov-names sex --cov-names &quot;PC{1:5},PEER{1:60}&quot;
+</code></pre></div>
 <h2 id="regenie-format">Regenie format<a class="headerlink" href="#regenie-format" title="Permanent link">&para;</a></h2>
 <p>The Regenie phenotype format (with <code>--pheno-format regenie</code>) is a TSV file following convention:</p>
 <ul>
@@ -1187,11 +1352,12 @@
 </ul>
 <p>Each row represents a sample, and each column represents a phenotype.</p>
 <p>Here is an example:</p>
-<div class="highlight"><pre><span></span><code>FID IID pheno1 pheno2 pheno3
-1 1 1.2 3.4 5.6
-2 2 2.3 4.5 6.7
+<div class="highlight"><pre><span></span><code>FID IID pheno1  pheno2  pheno3
+1   1   1.2 3.4 5.6
+2   2   2.3 4.5 6.7
 ...
 </code></pre></div>
+<p>(Columns are separated by tabs; use <code>--space-delim</code> for space-delimited files.)</p>
 <p>Please refer to the <a href="https://rgcgithub.github.io/regenie/options/#phenotype-file-format">Regenie documentation</a> for more details.</p>
 <h2 id="tensorqtl-format">TensorQTL format<a class="headerlink" href="#tensorqtl-format" title="Permanent link">&para;</a></h2>
 <p>The TensorQTL phenotype format is (with <code>--pheno-format tensorqtl</code>) a TSV file that represents the phenotype in a sample-column format.</p>
@@ -1204,15 +1370,15 @@
 </ul>
 <p>Each row represents a molecular trait, and each column represents a sample.</p>
 <p>Here is an example:</p>
-<div class="highlight"><pre><span></span><code>#chr    start   end     phenotype_id    sample1 sample2 sample3
-1   100000  100001  gene1   1.2   3.4   5.6
-2   200000  200001  gene2   2.3   4.5   6.7
+<div class="highlight"><pre><span></span><code>#chr    start   end phenotype_id    sample1 sample2 sample3
+1   100000  100001  gene1   1.2 3.4 5.6
+2   200000  200001  gene2   2.3 4.5 6.7
 ...
 </code></pre></div>
 <h2 id="sample-row-tsv-format">Sample-row TSV format<a class="headerlink" href="#sample-row-tsv-format" title="Permanent link">&para;</a></h2>
 <p>The sample-row TSV format (with <code>--pheno-format tsv-sample-row</code>) is a TSV file that represents the phenotype in a sample-row format. This is very similar to the Regenie format, but instead of the <code>FID</code> and <code>IID</code> columns are expected for family and individual ID, only one sample ID column is expected. The rest of the columns are the phenotype names.</p>
 <p>Here is an example:</p>
-<div class="highlight"><pre><span></span><code>SampleID pheno1 pheno2 pheno3
+<div class="highlight"><pre><span></span><code>SampleID    pheno1  pheno2  pheno3
 sample1 1.2 3.4 5.6
 sample2 2.3 4.5 6.7
 ...
@@ -1221,8 +1387,8 @@ sample2 2.3 4.5 6.7
 <p>The sample-column TSV format (with <code>--pheno-format tsv-sample-column</code>) is a TSV file that represents the phenotype in a sample-column format. This is very similar to the TensorQTL format, but instead of the <code>#chr</code>, <code>start</code>, <code>end</code>, and <code>phenotype_id</code> columns are expected for chromosome, base position, base position, and molecular trait ID, only one phenotype ID column is expected. The rest of the columns are the sample IDs.</p>
 <p>Here is an example:</p>
 <div class="highlight"><pre><span></span><code>TraitID sample1 sample2 sample3
-trait1  1.2   3.4   5.6
-trait2  2.3   4.5   6.7
+trait1  1.2 3.4 5.6
+trait2  2.3 4.5 6.7
 ...
 </code></pre></div>
 
@@ -1278,6 +1444,10 @@ trait2  2.3   4.5   6.7
     
     
       <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
       
     
   </body>

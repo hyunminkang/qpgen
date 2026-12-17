@@ -695,6 +695,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -887,6 +891,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../tools/region_assoc_twotraits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    region-assoc-twotraits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tools/match_prs_pheno/" class="md-nav__link">
         
   
@@ -895,6 +927,34 @@
     
   
     match-prs-pheno
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tools/match_prs_pheno_methods/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-prs-pheno methods
   
 
     
@@ -1171,6 +1231,13 @@ has not been populated.</p>
 <li><code>bin/qpgentools</code> : the command line executable</li>
 <li><code>lib/libqpgen.a</code> : the static library</li>
 </ul>
+<p>To check which build you are running:</p>
+<div class="highlight"><pre><span></span><code>$ ./bin/qpgentools --version
+qpgentools 0.2.0 (git 938bf19)
+</code></pre></div>
+<p>The version is set in <code>CMakeLists.txt</code>, and the git commit is read at every build. A <code>-dirty</code>
+suffix means the build includes uncommitted changes to tracked files; <code>unknown</code> means the source
+is not a git checkout. Every command also writes this line at the start of its log.</p>
 <h2 id="optional-customized-specification-of-the-library-path">(Optional) Customized specification of the library path<a class="headerlink" href="#optional-customized-specification-of-the-library-path" title="Permanent link">&para;</a></h2>
 <p>In case any required libraries is missing in <code>cmake</code>, you may specify customized installing path by replacing "cmake .." with the following options:</p>
 <div class="highlight"><pre><span></span><code><span class="c1">## If qgenlib is missing or installed in a different directory</span>
@@ -1250,6 +1317,10 @@ $<span class="w"> </span>../bin/qpgentools<span class="w"> </span>--help
     
     
       <script src="../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
       
     
   </body>

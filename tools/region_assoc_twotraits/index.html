@@ -1,0 +1,4545 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://hyunminkang.github.io/qpgen/tools/region_assoc_twotraits/">
+      
+      
+        <link rel="prev" href="../region_assoc/">
+      
+      
+        <link rel="next" href="../match_prs_pheno/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>region-assoc-twotraits - qpgen</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#two-trait-association-and-fine-mapping" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="qpgen" class="md-header__button md-logo" aria-label="qpgen" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            qpgen
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              region-assoc-twotraits
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0-5 5 5 5 0 0 0 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1M8 13h8v-2H8zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 5-5 5 5 0 0 0-5-5"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17 7H7a5 5 0 0 0-5 5 5 5 0 0 0 5 5h10a5 5 0 0 0 5-5 5 5 0 0 0-5-5m0 8a3 3 0 0 1-3-3 3 3 0 0 1 3-3 3 3 0 0 1 3 3 3 3 0 0 1-3 3"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17 7H7a5 5 0 0 0-5 5 5 5 0 0 0 5 5h10a5 5 0 0 0 5-5 5 5 0 0 0-5-5M7 15a3 3 0 0 1-3-3 3 3 0 0 1 3-3 3 3 0 0 1 3 3 3 3 0 0 1-3 3"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/hyunminkang/qpgen" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    hyunminkang/qpgen
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quickstart
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../install/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Install
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../formats/genotypes/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Formats
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Tools
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="qpgen" class="md-nav__button md-logo" aria-label="qpgen" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    qpgen
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/hyunminkang/qpgen" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    hyunminkang/qpgen
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Formats
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../formats/genotypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Genotypes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../formats/phenotypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phenotypes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pair_assoc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pair-assoc
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pair_prs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pair-prs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rect_assoc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    rect-assoc
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../region_assoc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    region-assoc
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    region-assoc-twotraits
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    region-assoc-twotraits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#shared-inputs-and-preprocessing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shared inputs and preprocessing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#independent-susie-and-coloc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Independent SuSiE and coloc
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Independent SuSiE and coloc">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#susie" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SuSiE
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#coloc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        coloc
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#joint-fine-mapping-with-mvsusie" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Joint fine-mapping with mvSuSiE
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Joint fine-mapping with mvSuSiE">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#prior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prior
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#residual-covariance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Residual covariance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#second-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Second start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-the-joint-fit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading the joint fit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#custom-prior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom prior
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pattern-log-bayes-factors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pattern log Bayes factors
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#finemappingmr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        FinemappingMR
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="FinemappingMR">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#defaults-and-fmmr-robust" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Defaults and --fmmr-robust
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#starts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Starts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#convergence-status-and-the-reported-slope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Convergence, status and the reported slope
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-a-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading a result
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-much-of-the-outcome-signal-goes-through-the-exposure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How much of the outcome signal goes through the exposure?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#components-and-credible-sets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Components and credible sets
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#effect-scales-across-methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Effect scales across methods
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#comparing-the-methods-locus-file-preset-and-residual-variance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comparing the methods: locus file, preset and residual variance
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Comparing the methods: locus file, preset and residual variance">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#locus-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Locus file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#-residual-variance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --residual-variance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#-compare-preset-harmonised" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --compare-preset harmonised
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#batch-runs-files-status-and-exit-codes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batch runs: files, status and exit codes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits-and-cautions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits and cautions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#option-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Option reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#input" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Input
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Output
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cross-method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cross-method
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#auxiliary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Auxiliary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#susie_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SuSiE
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusie" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        mvSuSiE
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#coloc_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        coloc
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#finemappingmr_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        FinemappingMR
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#output-columns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Output columns
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Output columns">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#variant-block-shared-columns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Variant block (shared columns)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#assoctsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .assoc.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#susiecstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .susie.cs.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#susieeffectstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .susie.effects.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#susielbftsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .susie.lbf.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#coloctsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .coloc.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#colocsnptsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .coloc.snp.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusiesignalstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.signals.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusiecstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.cs.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusiesnptsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.snp.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusielbftsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.lbf.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusiepatternstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.patterns.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusiepriortsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.prior.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fmmrtsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .fmmr.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fmmrcomponentstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .fmmr.components.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fmmrcstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .fmmr.cs.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fmmrsnptsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .fmmr.snp.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fmmrlbftsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .fmmr.lbf.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#locustsv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .locus.tsv
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#statustsv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .status.tsv
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reproducing-the-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reproducing the checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../match_prs_pheno/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-prs-pheno
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../match_prs_pheno_methods/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-prs-pheno methods
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../match_plp_geno/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-plp-geno
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../join_plp_geno/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    join-plp-geno
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../geno2tsv/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    geno2tsv
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pgen2tsv/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pgen2tsv
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#shared-inputs-and-preprocessing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shared inputs and preprocessing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#independent-susie-and-coloc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Independent SuSiE and coloc
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Independent SuSiE and coloc">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#susie" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SuSiE
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#coloc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        coloc
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#joint-fine-mapping-with-mvsusie" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Joint fine-mapping with mvSuSiE
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Joint fine-mapping with mvSuSiE">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#prior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prior
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#residual-covariance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Residual covariance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#second-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Second start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-the-joint-fit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading the joint fit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#custom-prior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom prior
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pattern-log-bayes-factors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pattern log Bayes factors
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#finemappingmr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        FinemappingMR
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="FinemappingMR">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#defaults-and-fmmr-robust" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Defaults and --fmmr-robust
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#starts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Starts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#convergence-status-and-the-reported-slope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Convergence, status and the reported slope
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-a-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading a result
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-much-of-the-outcome-signal-goes-through-the-exposure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How much of the outcome signal goes through the exposure?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#components-and-credible-sets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Components and credible sets
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#effect-scales-across-methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Effect scales across methods
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#comparing-the-methods-locus-file-preset-and-residual-variance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comparing the methods: locus file, preset and residual variance
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Comparing the methods: locus file, preset and residual variance">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#locus-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Locus file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#-residual-variance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --residual-variance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#-compare-preset-harmonised" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --compare-preset harmonised
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#batch-runs-files-status-and-exit-codes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batch runs: files, status and exit codes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits-and-cautions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits and cautions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#option-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Option reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#input" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Input
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Output
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cross-method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cross-method
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#auxiliary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Auxiliary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#susie_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SuSiE
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusie" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        mvSuSiE
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#coloc_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        coloc
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#finemappingmr_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        FinemappingMR
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#output-columns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Output columns
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Output columns">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#variant-block-shared-columns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Variant block (shared columns)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#assoctsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .assoc.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#susiecstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .susie.cs.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#susieeffectstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .susie.effects.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#susielbftsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .susie.lbf.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#coloctsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .coloc.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#colocsnptsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .coloc.snp.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusiesignalstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.signals.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusiecstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.cs.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusiesnptsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.snp.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusielbftsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.lbf.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusiepatternstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.patterns.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mvsusiepriortsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .mvsusie.prior.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fmmrtsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .fmmr.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fmmrcomponentstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .fmmr.components.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fmmrcstsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .fmmr.cs.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fmmrsnptsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .fmmr.snp.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fmmrlbftsvgz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .fmmr.lbf.tsv.gz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#locustsv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .locus.tsv
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#statustsv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        .status.tsv
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reproducing-the-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reproducing the checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="two-trait-association-and-fine-mapping">Two-trait association and fine-mapping<a class="headerlink" href="#two-trait-association-and-fine-mapping" title="Permanent link">&para;</a></h1>
+<p><code>region-assoc-twotraits</code> analyses two quantitative traits measured on the same participants at one genomic region. It always writes the marginal association of every variant with both traits. On request it adds three fine-mapping analyses of the pair:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Method</th>
+<th>What it answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--susie --coloc</code></td>
+<td>SuSiE on each trait separately, then coloc on every pair of credible sets</td>
+<td><code>PP.H4</code>: the posterior probability that a credible set of trait 1 and one of trait 2 share one causal variant</td>
+</tr>
+<tr>
+<td><code>--mvsusie</code></td>
+<td>One joint mvSuSiE fit of the two traits</td>
+<td>For each joint signal, <code>p_shared</code> (it affects both traits), <code>p_trait1_only</code>, <code>p_trait2_only</code>, and a local false sign rate per trait</td>
+</tr>
+<tr>
+<td><code>--fmmr</code></td>
+<td>FinemappingMR (single-locus Mendelian randomisation with sample overlap), in both directions</td>
+<td>A causal slope of one trait on the other with an interval, plus the split of the outcome's local genetic variance into mediated and direct parts</td>
+</tr>
+</tbody>
+</table>
+<p>The three answers are not on a common scale, and each method has its own conditions for producing output (a credible set per trait for <code>coloc.susie</code>, an active joint signal for mvSuSiE, an exposure signal for FinemappingMR). The methods run in the order SuSiE, coloc, mvSuSiE, FinemappingMR, on the same samples, genotypes and adjusted traits.</p>
+<div class="highlight"><pre><span></span><code>bin/qpgentools<span class="w"> </span>region-assoc-twotraits<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pgen-list<span class="w"> </span>genotypes.list<span class="w"> </span>--pheno<span class="w"> </span>phenotypes.tsv<span class="w"> </span>--cov<span class="w"> </span>covariates.tsv<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--trait1<span class="w"> </span>protein<span class="w"> </span>--trait2<span class="w"> </span>outcome<span class="w"> </span>--region<span class="w"> </span>chr1:1000000-1200000<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--susie<span class="w"> </span>--coloc<span class="w"> </span>--mvsusie<span class="w"> </span>--fmmr<span class="w"> </span>--out<span class="w"> </span>protein_outcome
+</code></pre></div>
+<p>This writes <code>protein_outcome.assoc.tsv.gz</code>, the SuSiE, coloc, mvSuSiE and FinemappingMR files listed under <a href="#output-columns">Output columns</a>, one summary row per run in <code>protein_outcome.locus.tsv</code>, and <code>protein_outcome.status.tsv</code>, which is written last and records the outcome of every method. Use <code>--pgen</code>, <code>--psam</code> and <code>--pivar</code> for one genotype file set. The default phenotype and covariate formats are REGENIE's. Add <code>--output-lbf</code> for the per-variant log Bayes factor files and <code>--compare-preset harmonised</code> for common settings across the methods (see <a href="#comparing-the-methods-locus-file-preset-and-residual-variance">Comparing the methods</a>).</p>
+<h2 id="shared-inputs-and-preprocessing">Shared inputs and preprocessing<a class="headerlink" href="#shared-inputs-and-preprocessing" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Samples.</strong> The analysis uses the participants with a non-missing value of both traits (complete cases; <code>--missing-str</code> sets the missing-value strings). Every method uses the same samples in the same order.</li>
+<li><strong>Covariates.</strong> The covariates (<code>--cov</code>, <code>--cov-names</code>, <code>--cat-cov-names</code>) are projected out of the traits and out of the genotypes, so the genotype columns are covariate-adjusted. After LOCO subtraction (<code>--loco1</code>/<code>--loco2</code> or <code>--pred</code>) or <code>--rint-after-adj</code>, which can bring a covariate component back, the traits are projected off the covariates again; SuSiE is fitted on this projected trait, and mvSuSiE and FinemappingMR take the trait norms and correlation from it.</li>
+<li><strong>Usable variants.</strong> A variant whose adjusted genotype has zero variance (monomorphic, or explained by the covariates) is unusable. It stays in the association file but has no evidence in any fine-mapping method: SuSiE gives it prior weight 0, coloc's <code>nsnps</code>, mvSuSiE's <code>n_variants</code> and FinemappingMR's <code>nsnps</code> count usable variants only.</li>
+<li><strong>Units.</strong> The fine-mapping results do not depend on the units of the traits: multiplying a trait by a constant changes only the columns that are in trait units (<code>tests/invariance.R</code>, check <code>units</code>, multiplies the traits by 1000 and 0.001).</li>
+<li><strong>Marginal test.</strong> The association file uses the Wald t-test, or the REGENIE-style score test with <code>--score</code>. The variant block of the fine-mapping files repeats the marginal statistics of the selected test. coloc's single-signal Bayes factors always use the Wald statistics.</li>
+</ul>
+<h2 id="independent-susie-and-coloc">Independent SuSiE and coloc<a class="headerlink" href="#independent-susie-and-coloc" title="Permanent link">&para;</a></h2>
+<h3 id="susie">SuSiE<a class="headerlink" href="#susie" title="Permanent link">&para;</a></h3>
+<p><code>--susie</code> fits SuSiE ("sum of single effects", individual-level IBSS) to each adjusted trait. The genotypes are standardized unless <code>--susie-no-standardize</code> is given. Each single effect's prior variance is estimated by maximising its likelihood over a search interval derived from the data, so the fit does not depend on the trait's units. An effect is inactive when its prior variance is at most 1e-9 × var(y) (per unit of the typical genotype column scale); inactive effects contribute to no PIP and no credible set. Credible sets are formed at <code>--susie-coverage</code> (0.95) and reported when their purity (minimum absolute correlation between members) is at least <code>--susie-min-abs-corr</code> (0.5); a set with the same members as an earlier one is a duplicate.</p>
+<p>Convergence is an absolute change of the evidence lower bound (ELBO) below <code>--susie-tol</code> (default 1e-4) between sweeps, within <code>--susie-max-iter</code> sweeps (default 1000). The <code>elbo</code> column of <code>.susie.effects.tsv.gz</code> is the ELBO at the parameters of the last sweep. <code>--susie-residual estimate</code> (the default) updates the residual variance after every sweep; <code>total</code> fixes it at the sample variance of the adjusted trait (as <code>susie(estimate_residual_variance = FALSE)</code>), which puts SuSiE on the same noise level as methods that use the total trait variance. ELBO values are not comparable between the two modes.</p>
+<p>Identifiers: <code>signal_id</code> is the single effect (1 to <code>--susie-L</code>) and is the <code>idx1</code> / <code>idx2</code> of the coloc file and the <code>lbf.L</code> column of the LBF file. <code>cs_id</code> numbers the reported sets of a trait in ascending <code>signal_id</code>. susieR orders credible sets by purity, so match rows to susieR or <code>coloc.susie</code> output on <code>idx1</code> / <code>idx2</code>, not on <code>cs1</code> / <code>cs2</code> or row order.</p>
+<p>Effects: <code>mu</code> and <code>mu2</code> are the posterior mean and second moment given the variant, per unit of the SuSiE design column (per genotype SD by default, per allele with <code>--susie-no-standardize</code>). <code>post_beta</code> and <code>post_sd</code> are the same mean and its SD per ALT allele in the units of the adjusted trait, whatever the option.</p>
+<h3 id="coloc">coloc<a class="headerlink" href="#coloc" title="Permanent link">&para;</a></h3>
+<p><code>--coloc</code> (requires <code>--susie</code>) follows <code>coloc.susie</code> / <code>coloc.bf_bf</code> of the R package coloc. For a pair of credible sets it combines the per-variant log Bayes factors of the two single effects that define the sets into the posterior probabilities of H0 (no association) to H4 (one shared causal variant). Every run with usable variants writes at least one coloc row; the <code>method</code> column says what was compared:</p>
+<table>
+<thead>
+<tr>
+<th><code>method</code></th>
+<th>Compared</th>
+<th>Written when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>susie</code></td>
+<td>One credible set of each trait (<code>coloc.susie</code>)</td>
+<td>Both traits have a credible set; one row per pair</td>
+</tr>
+<tr>
+<td><code>mixed</code></td>
+<td>A credible set of one trait against the single-signal Bayes factors of the other (<code>coloc.bf_bf</code>)</td>
+<td>Exactly one trait has no credible set, unless <code>--coloc-abf never</code></td>
+</tr>
+<tr>
+<td><code>abf</code></td>
+<td>The single-signal Bayes factors of both traits (<code>coloc.abf</code>)</td>
+<td><code>--coloc-abf always</code>, or <code>fallback</code> (the default) when a trait has no credible set</td>
+</tr>
+<tr>
+<td><code>none</code></td>
+<td>Nothing; the probabilities are <code>NA</code></td>
+<td><code>--coloc-abf never</code> and a trait has no credible set</td>
+</tr>
+</tbody>
+</table>
+<p>For one answer per locus use the <code>susie</code> rows if there are any, otherwise the <code>mixed</code> rows, otherwise the <code>abf</code> row; the locus file applies this rule (<code>coloc_method</code>, <code>coloc_max_pp_h4</code>). An <code>abf</code> row with a high <code>PP.H1</code> means "trait 2 has no signal here"; a <code>none</code> row means "not tested". <code>status</code> is <code>ok</code>, <code>susie_not_converged</code> (a SuSiE fit used by the row did not converge) or <code>no_credible_set</code> (the <code>none</code> row).</p>
+<p>The single-signal Bayes factor is that of <code>coloc.abf</code> for a quantitative trait with known SD: <code>r = W² / (W² + se²)</code>, <code>lABF = (log(1 − r) + r z²) / 2</code>, with <code>W = --coloc-abf-prior-sd × sdY</code> (0.15 × sdY by default). <code>beta</code> and <code>se</code> are the Wald statistics of the adjusted trait and <code>sdY</code> is its sample SD; <code>--score</code> changes the association file but not these Bayes factors.</p>
+<p><strong>Priors.</strong> <code>--coloc-p1</code>, <code>--coloc-p2</code> and <code>--coloc-p12</code> (1e-4, 1e-4, 5e-6) are per-variant priors, used as given on every row. Unlike <code>coloc.abf</code>, they are never rescaled when <code>nsnps × p ≥ 1</code>, and <code>p12</code> is 5e-6 for every row (<code>coloc.abf</code>'s own default is 1e-5). The prior odds of H4 against H3 are <code>p12 / ((nsnps − 1) p1 p2)</code>, so the prior probability of one shared variant given that both traits have a signal, P(H4 | H3 or H4), falls with the number of variants: 0.556 at 400 usable variants, 0.334 at 1000, 0.091 at 5000 and 0.048 at 10000 with the default priors. The prior masses of H1 to H4 sum to more than 1 over the region from 4071 variants at the defaults; the log then prints a notice with the implied P(H4 | H3 or H4). <code>prior_odds.H4_H3</code> and <code>prior_odds.H4_H1 = p12 / p1</code> (0.05 at the defaults) are written on every row.</p>
+<p><code>lsum.H1</code> to <code>lsum.H4</code> are the log sums of the Bayes factors before any prior, so the probabilities can be recomputed for other priors without a rerun:</p>
+<div class="highlight"><pre><span></span><code><span class="n">a</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="m">0</span><span class="p">,</span><span class="w"> </span><span class="nf">log</span><span class="p">(</span><span class="n">p1</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">lsum.H1</span><span class="p">,</span><span class="w"> </span><span class="nf">log</span><span class="p">(</span><span class="n">p2</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">lsum.H2</span><span class="p">,</span><span class="w"> </span><span class="nf">log</span><span class="p">(</span><span class="n">p1</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nf">log</span><span class="p">(</span><span class="n">p2</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">lsum.H3</span><span class="p">,</span><span class="w"> </span><span class="nf">log</span><span class="p">(</span><span class="n">p12</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">lsum.H4</span><span class="p">)</span>
+<span class="n">pp</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">exp</span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nf">max</span><span class="p">(</span><span class="n">a</span><span class="p">))</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nf">sum</span><span class="p">(</span><span class="nf">exp</span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nf">max</span><span class="p">(</span><span class="n">a</span><span class="p">)))</span><span class="w">   </span><span class="c1"># PP.H0 .. PP.H4</span>
+</code></pre></div>
+<p><code>SNP.PP.H4</code> in <code>.coloc.snp.tsv.gz</code> is the probability that the variant is the shared one <strong>given H4</strong>; it is not a colocalisation probability by itself.</p>
+<p>Both traits come from the same samples, but coloc multiplies the two traits' Bayes factors as if they came from independent samples: it does not use the correlation of the traits that mvSuSiE and FinemappingMR model (see <a href="#limits-and-cautions">Limits and cautions</a>).</p>
+<h2 id="joint-fine-mapping-with-mvsusie">Joint fine-mapping with mvSuSiE<a class="headerlink" href="#joint-fine-mapping-with-mvsusie" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>bin/qpgentools<span class="w"> </span>region-assoc-twotraits<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pgen-list<span class="w"> </span>genotypes.list<span class="w"> </span>--pheno<span class="w"> </span>phenotypes.tsv<span class="w"> </span>--cov<span class="w"> </span>covariates.tsv<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--trait1<span class="w"> </span>c1226<span class="w"> </span>--trait2<span class="w"> </span>c283<span class="w"> </span>--region<span class="w"> </span><span class="m">13</span>:27729870-28329870<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--mvsusie<span class="w"> </span>--output-lbf<span class="w"> </span>--out<span class="w"> </span>c1226_c283
+</code></pre></div>
+<p>mvSuSiE fits both adjusted traits together with up to <code>--susie-L</code> joint single effects ("signals"). Each signal sits at one variant (with location probabilities over the variants) and has a 2 × 2 prior covariance of its effects on the two traits, drawn from a fixed mixture of covariance patterns. The fit uses centered, standardized genotypes and adjusted traits scaled to unit sample SD on the complete cases. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12900646/">Published methods</a> · <a href="https://github.com/stephenslab/mvsusieR/tree/9f28916">Reference implementation</a></p>
+<h3 id="prior">Prior<a class="headerlink" href="#prior" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong><code>canonical</code></strong> (the default when <code>--mvsusie-prior</code> is not set) reproduces the prior of the authors' two-trait simulations: seven patterns with fixed weight 1/7 each. Two allow an effect on one trait only (<code>trait1_only</code>, <code>trait2_only</code>); five allow both traits to be affected, with equal prior variance and genetic-effect correlation 0, 0.25, 0.5, 0.75 or 1 (<code>shared_r0</code> … <code>shared_r1</code>). The prior probability that a signal is shared is therefore 5/7. A weakly informed signal can have <code>p_shared</code> near 5/7.</li>
+<li><strong><code>coloc</code></strong> gives the single-trait and shared classes coloc's per-variant weights: with s = p1 + p2 + p12 from <code>--coloc-p1</code>, <code>--coloc-p2</code> and <code>--coloc-p12</code> (validated also without <code>--coloc</code>), <code>trait1_only</code> has weight p1/s, <code>trait2_only</code> p2/s, and nine shared patterns have weight p12/(9s) each (0.4878, 0.4878 and 9 × 0.00271 with the defaults). The shared patterns <code>shared_ratio1e-4</code> … <code>shared_ratio1e4</code> are uncorrelated, with the larger prior variance 1 and the ratio var_trait2 / var_trait1 from 1e-4 to 1e4, so a shared call does not depend on the two traits having effects of similar size or on the sign coding of a trait. Only the odds of a shared against a single-trait effect are matched to coloc: <code>p_shared</code> is conditional on the signal existing (unlike <code>PP.H4</code>), and the prior odds of two distinct variants against one shared variant are about 9.8 at any region size, against 0.002 × (number of variants − 1) in coloc with the default priors.</li>
+<li><strong>A file</strong> of patterns replaces the mixture; see <a href="#custom-prior">Custom prior</a>.</li>
+</ul>
+<p>One overall variance scale per signal (<code>prior_variance</code>) is estimated by EM and shared by the two traits; the pattern shapes and weights are fixed. A zero scale switches the signal off (<code>status</code> <code>inactive</code>). <a href="https://github.com/stephenslab/mvsusieR/blob/9f28916/R/mash.R#L38-L74">Reference prior constructor</a> · <a href="https://github.com/stephenslab/mvsusieR/blob/9f28916/R/single_effect_model.R#L37-L57">Reference scale update</a></p>
+<h3 id="residual-covariance">Residual covariance<a class="headerlink" href="#residual-covariance" title="Permanent link">&para;</a></h3>
+<p>The residual covariance is the 2 × 2 covariance of the noise of the two standardized traits. <code>--mvsusie-residual estimate</code> (the default) starts from the sample correlation matrix of the adjusted traits and replaces the covariance after every sweep by the expected residual cross-product divided by the sample size (as mvsusieR 0.3 with <code>estimate_residual_variance = TRUE</code>). <code>total</code> keeps the sample correlation matrix fixed, as the reference individual-data fit of commit <code>9f28916</code>; a large local effect then counts as noise, which hides secondary signals behind a strong one. <code>--mvsusie-residual-var V1,V2</code> (each in (0,1]) or <code>--mvsusie-residual-corr R</code> (strictly between −1 and 1) fix the covariance (<code>residual_mode</code> <code>fixed</code>; the value not given is 1 for a variance and the sample correlation for the correlation). They are an error together with an explicit <code>--mvsusie-residual estimate</code>, and <code>--mvsusie-residual-var</code> also with <code>total</code>. ELBO values are not comparable between modes. <a href="https://github.com/stephenslab/mvsusieR/blob/9f28916/R/dense_data.R#L46-L82">Reference residual covariance</a></p>
+<p>Convergence is an absolute ELBO change below <code>--susie-tol</code> within <code>--mvsusie-max-iter</code> sweeps (1000). The fit uses the shared <code>X'X</code> when it is available and the region has fewer than twice as many variants as samples, or when it has no more variants than samples and at most 10,000 variants. <code>--mvsusie-residual total --mvsusie-pip-min-lbf 0 --mvsusie-start default</code> reproduces the results of mvsusieR commit <code>9f28916</code> and of earlier versions of this command.</p>
+<h3 id="second-start">Second start<a class="headerlink" href="#second-start" title="Permanent link">&para;</a></h3>
+<p>From the null start, two causal variants in LD, one per trait, are often fitted as one signal on both traits (<code>p_shared</code> near 1), a local optimum the sweeps do not leave. With <code>--mvsusie-start both</code> (the default) or <code>susie</code>, a second fit starts from the credible sets of the two independent SuSiE fits: one signal per set, where a trait-1 set and a trait-2 set that share a variant start as one signal on both traits (trait-1 sets in descending log BF, each taking the unmerged trait-2 set with the largest log BF among those sharing a variant with it), at most <code>--susie-L</code> signals, those with the largest log BF. The SuSiE start is reported when its ELBO is higher than that of the null start by more than <code>--susie-tol</code>. The SuSiE fits use the <code>--susie-*</code> settings (including <code>--susie-no-standardize</code>) and are also run without <code>--susie</code>; no SuSiE file is written then. Cost: the two SuSiE fits and one more joint fit.</p>
+<p>If neither trait has a SuSiE credible set (<code>start_status</code> <code>no_susie_cs</code>), the SuSiE fits cannot be used (<code>susie_unavailable</code>) or the fit from the SuSiE start fails numerically (<code>susie_start_failed</code>), the null start is reported with a note in the log. <code>start_status</code> is <code>ok</code> when the requested starts were run and <code>default_only</code> with <code>--mvsusie-start default</code>.</p>
+<p>This is a partial fix (see <a href="#limits-and-cautions">Limits and cautions</a>). Flag loci where a shared call may be two distinct variants with <code>susie_cs_disjoint</code> = 1 on a signal with high <code>p_shared</code> (the per-trait SuSiE sets linked to the signal share no variant) and with a clearly positive <code>elbo_diff_starts</code>.</p>
+<h3 id="reading-the-joint-fit">Reading the joint fit<a class="headerlink" href="#reading-the-joint-fit" title="Permanent link">&para;</a></h3>
+<p>Check <code>converged</code> and <code>status</code>, then <code>p_trait1_only</code>, <code>p_trait2_only</code> and <code>p_shared</code> of each signal. These probabilities describe which traits the signal affects under the supplied prior; the <code>p_pattern.*</code> columns show how the probability is distributed among the patterns. Read <code>p_shared</code> together with <code>lbf_trait1/2</code> and <code>lfsr_trait1/2</code>:</p>
+<ul>
+<li><code>lbf_trait1/2</code> is the natural-log Bayes factor of that trait alone at the variants where the joint signal sits (mvsusieR's <code>lbf_outcome</code>). A negative value means that trait alone shows no evidence there.</li>
+<li><code>lfsr_trait1/2</code> is the signal's local false sign rate: the posterior probability of a zero or wrongly signed effect on that trait, averaged over the signal's candidate locations. A working convention: the signal affects trait t when <code>lfsr_trait</code>t &lt; 0.05 at a reported signal (the mvSuSiE paper used 0.01), and is shared when that holds for both. Both <code>lfsr</code> and <code>p_shared</code> depend on the prior, so state the prior with any threshold.</li>
+<li>A high sharing probability does not establish that one trait mediates the effect on the other.</li>
+</ul>
+<p>The signal and SNP tables answer different questions. A signal can have <code>p_shared</code> near one while two SNPs in perfect LD each have <code>pip_both_traits</code> near 0.5: the fit supports an effect on both traits and cannot resolve which SNP carries it. The SNP-level PIPs combine the signals with <code>in_pip</code> = 1 (a reported or duplicate credible set, or <code>component_lbf</code> ≥ <code>--mvsusie-pip-min-lbf</code>, default 2), which leaves out diffuse leftover signals that spread a probability near 1 thinly over the region; <code>pip_any_all</code> uses every active signal.</p>
+<p>With <code>--susie-no-standardize</code> the joint fit still works on standardized genotypes (it applies the column SDs inside its matrix products); its results equal those of a run without the option up to rounding.</p>
+<h3 id="custom-prior">Custom prior<a class="headerlink" href="#custom-prior" title="Permanent link">&para;</a></h3>
+<p><code>--mvsusie-prior FILE</code> replaces the mixture. This tab-separated file expects smaller effects in trait 2 for shared signals and gives more weight to opposite signs:</p>
+<div class="highlight"><pre><span></span><code>name    weight  var_trait1  cov_12  var_trait2
+trait1_only 0.30    1   0   0
+trait2_only 0.30    0   0   1
+shared_opposite 0.30    1   -0.15   0.04
+shared_same_sign    0.10    1   0.15    0.04
+</code></pre></div>
+<p>The entries are covariance <strong>shapes</strong> in command-line trait order, for standardized traits and genotypes. In the example, trait 2's prior SD for a shared effect is one-fifth of trait 1's, and the two shared genetic-effect correlations are −0.75 and +0.75. Supply positive-semidefinite matrices with nonnegative weights summing to one and positive weight on at least one nonzero shape. Only the relative sizes matter: the fit divides all matrices by the largest variance among the patterns with positive weight, so multiplying the file by a constant changes <code>prior_variance</code> by the inverse factor and nothing else. <code>prior_variance</code> times a matrix of the file is the signal's prior covariance under that pattern. A file named <code>canonical</code> or <code>coloc</code> is given as <code>./canonical</code> or <code>./coloc</code>. The <code>.mvsusie.prior.tsv.gz</code> file of a run can be used as <code>--mvsusie-prior</code> in another run with the same trait order.</p>
+<p>An all-zero matrix adds an explicit point-null class. Its weight enters the joint likelihood; for a signal with a positive scale, <code>p_null</code> is its posterior mass on that class and the four class probabilities sum to one. With the built-in priors <code>p_null</code> is zero for every active signal.</p>
+<h3 id="pattern-log-bayes-factors">Pattern log Bayes factors<a class="headerlink" href="#pattern-log-bayes-factors" title="Permanent link">&para;</a></h3>
+<p><code>&lt;out&gt;.mvsusie.patterns.tsv.gz</code> gives, for every signal and prior pattern, the evidence for the signal under that pattern alone, so that prior weights can be estimated across many loci without refitting. <code>pattern_lbf</code> is the natural-log Bayes factor of the single effect when its covariance is that pattern times the signal's scale: the Bayes factors of the usable variants averaged with equal weights, computed in the signal's last update as <code>component_lbf</code> is (partial residuals after the other joint signals; the scale and residual covariance in use at that update, which equal the reported ones at convergence), without the pattern's weight. With w the prior weights, for every active signal</p>
+<ul>
+<li><code>component_lbf</code> = log Σ_k w_k exp(<code>pattern_lbf</code>_k), and</li>
+<li><code>p_pattern</code>_k = w_k exp(<code>pattern_lbf</code>_k − <code>component_lbf</code>).</li>
+</ul>
+<p>An all-zero pattern has <code>pattern_lbf</code> 0. An inactive signal has <code>NA</code> in <code>pattern_lbf</code> and <code>p_pattern</code>. A pattern of weight 0 is not part of the fit: <code>pattern_lbf</code> is <code>NA</code> and <code>p_pattern</code> 0 (give it a small positive weight to obtain its Bayes factor). The values are conditional on the fit that was run (scales, other signals and residual covariance fitted with this run's weights), so weights estimated from these files by EM (r_lk ∝ w_k exp(<code>pattern_lbf</code>_lk), w_k = mean over signals of r_lk) are a one-step empirical-Bayes estimate, and they describe the signals detected at the chosen loci.</p>
+<h2 id="finemappingmr">FinemappingMR<a class="headerlink" href="#finemappingmr" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>bin/qpgentools<span class="w"> </span>region-assoc-twotraits<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pgen-list<span class="w"> </span>genotypes.list<span class="w"> </span>--pheno<span class="w"> </span>phenotypes.tsv<span class="w"> </span>--cov<span class="w"> </span>covariates.tsv<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--trait1<span class="w"> </span>protein<span class="w"> </span>--trait2<span class="w"> </span>outcome<span class="w"> </span>--region<span class="w"> </span>chr1:1000000-1200000<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--fmmr<span class="w"> </span>--output-lbf<span class="w"> </span>--out<span class="w"> </span>protein_outcome
+</code></pre></div>
+<p><code>--fmmr</code> fits the sample-overlap model of FinemappingMR in both directions: trait 1 as exposure and trait 2 as outcome (forward), then the reverse with a new slope. <code>--fmmr-direction forward</code> or <code>reverse</code> runs one. In every FinemappingMR file, <code>x</code> is the row's exposure and <code>y</code> its outcome.</p>
+<h3 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h3>
+<p>A variant's standardized effect on the exposure is <code>b</code>; its outcome effect is <code>gamma × b + a</code>, where <code>a</code> is its direct (horizontally pleiotropic) effect. Exposure effects and direct effects each have a sum-of-single-effects prior (<code>--fmmr-Lx</code>, <code>--fmmr-Ly</code>, 10 each); the slope <code>gamma</code> has prior variance 1e6. Both directions use the same variants, samples, LD matrix and overlap correlation, including when neither trait has a SuSiE credible set.</p>
+<ul>
+<li><strong>Scores.</strong> For each trait the signed score of variant j is <code>sqrt(n) × cor(G_j, trait)</code> on the adjusted data (the individual-data cross-product of manuscript §8.2.3); the likelihood uses these scores and the in-sample LD matrix. <code>z_x</code> and <code>z_y</code> in <code>.fmmr.snp.tsv.gz</code> are these scores; use them to reproduce a fit in R.</li>
+<li><strong>Overlap correlation.</strong> With full sample overlap the overlap factor <code>n_overlap / sqrt(n_x n_y)</code> is 1, and the default <code>rho</code> is the Pearson correlation of the two adjusted traits. <code>--fmmr-rho</code> supplies an external estimate (for example a cross-trait LD score intercept). The phenotypic correlation includes any local genetic covariance, which matters at a large-effect locus. <code>|rho|</code> must be below 1.</li>
+<li><strong>Updates</strong> run in the order direct effects, exposure effects, slope, with every single-effect variance estimated (starting at 0.2).</li>
+<li><strong>Scale.</strong> <code>gamma</code> is in adjusted outcome SDs per adjusted exposure SD. The SNP effects are in adjusted trait SDs per SD of the adjusted ALT genotype.</li>
+</ul>
+<p>The model, overlap derivation and one-step variance correction are in sections 5.2 and 8.3 of the manuscript. <a href="https://github.com/balr411/finemappingMR/blob/6c8be9cb6facb1d8e548cb72c5da10215aee0e11/R/finemappingMR_sampleOverlap.R">Reference implementation</a> · <a href="https://github.com/balr411/FinemappingMR_manuscript/blob/823446ddb0dbf3de83762a51588f0e8ee4e6c4f9/scripts/02_01.sim_randomCausal_sampleOverlap.R">Manuscript overlap simulations</a></p>
+<h3 id="defaults-and-fmmr-robust">Defaults and <code>--fmmr-robust</code><a class="headerlink" href="#defaults-and-fmmr-robust" title="Permanent link">&para;</a></h3>
+<p>The defaults are those of the R package <code>finemappingMR_sampleOverlap</code>, so <code>--fmmr</code> with no other FinemappingMR option reproduces the package:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default (R package)</th>
+<th><code>--fmmr-robust</code> sets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start, <code>--fmmr-start</code></td>
+<td><code>reference</code></td>
+<td><code>both</code></td>
+</tr>
+<tr>
+<td>Slope stopping rule, <code>--fmmr-gamma-tol</code></td>
+<td>0 (ELBO rule alone)</td>
+<td>1e-3</td>
+</tr>
+<tr>
+<td>Sweep limit, <code>--fmmr-max-iter</code></td>
+<td>1000</td>
+<td>10000</td>
+</tr>
+<tr>
+<td>SE of the slope, <code>--fmmr-se</code></td>
+<td><code>standard</code></td>
+<td><code>auto</code></td>
+</tr>
+<tr>
+<td>Exposure-strength gate, <code>--fmmr-min-exposure-z</code></td>
+<td>0 (off)</td>
+<td>6</td>
+</tr>
+</tbody>
+</table>
+<p>The sweep limit differs by one: the R loop starts its counter at 1 and stops before <code>max_iter</code>, so <code>max_iter = 1000</code> allows 999 sweeps where <code>--fmmr-max-iter 1000</code> allows 1000 (<code>tests/fmmr_overlap.R</code> compares <code>--fmmr-max-iter 3</code> with <code>max_iter = 4</code>). A fit that converges within 999 sweeps is the same in both; a fit that has not converged by then gets one more sweep here, so its raw <code>gamma</code> columns are those of sweep 1000, and a fit that converges exactly at sweep 1000 is <code>converged</code> here and not in the package. <code>--fmmr-max-iter 999</code> gives the package's limit exactly.</p>
+<p><code>--fmmr-robust</code> sets each of the five only where that option is not given on the command line, so an explicit option wins. It does not change <code>--fmmr-both-on-disagree</code> (default <code>mask</code>), <code>--fmmr-residual</code> (default <code>total</code>) or any other option. The log lists what it set and what it kept; the option table of the log and the settings strings of the status and locus files show the effective values, and the last key of the FinemappingMR settings string, <code>robust=yes|no</code>, records whether the switch was given. Without <code>--fmmr</code> the switch is an ignored option (a warning; an error under <code>--strict</code>).</p>
+<p>The safer settings are not the default: their benefit has so far been shown only on the small fixed fixtures of <code>tests/fmmr_start.R</code> (see <a href="#limits-and-cautions">Limits and cautions</a>).</p>
+<h3 id="starts">Starts<a class="headerlink" href="#starts" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>reference</code> (default): the slope and all effect means start at zero and the direct effects are updated first, as in the R package.</li>
+<li><code>ratio</code>: the exposure effects come from an exposure-only pass, and the slope from the model's own slope update with no direct effects.</li>
+<li><code>zero</code>: the same exposure effects, slope 0.</li>
+<li><code>both</code>: <code>ratio</code> and <code>zero</code>; the fit with the higher ELBO is reported and the other is described by <code>gamma_alt</code>, <code>elbo_alt</code> and <code>converged_alt</code> (<code>NA</code> with one start).</li>
+</ul>
+<p><code>both</code> compares only its two starts, and both use the exposure effects of one exposure-only pass, so the reported <code>elbo_shifted</code> is not a global optimum: where that pass misses exposure signals (for example nearby signals with opposite signs), <code>reference</code> can reach a higher objective with more exposure components. Objectives from different <code>--fmmr-start</code> runs on the same data, <code>rho</code> and residual mode are comparable.</p>
+<p><strong>Two starts that disagree.</strong> Only <code>--fmmr-start both</code> fits twice. When both starts converge and <code>gamma</code> and <code>gamma_alt</code> differ by more than <code>sqrt(gamma_total_var)</code>, the data support two explanations about equally, typically a slope with one set of direct effects against a slope near 0 with another. Such a row gets <code>fit_status</code> <code>starts_disagree</code> and the flag <code>starts_disagree</code>, the log carries a warning, and <code>gamma</code>, <code>gamma_alt</code>, <code>elbo_shifted</code> and <code>elbo_alt</code> keep both fits. <code>--fmmr-both-on-disagree</code> sets the reporting columns: <code>mask</code> (default) leaves <code>mr_slope</code>, the SE, the interval, the variance decomposition and the two slope-dependent columns of <code>.fmmr.snp.tsv.gz</code> <code>NA</code>; <code>resolve</code> fills them from the fit with the higher ELBO (the one in <code>gamma</code>) and keeps <code>fit_status</code> <code>starts_disagree</code>. The option applies only with <code>--fmmr-start both</code>; with another start, including the default, it is ignored with a warning (an error under <code>--strict</code>).</p>
+<h3 id="convergence-status-and-the-reported-slope">Convergence, status and the reported slope<a class="headerlink" href="#convergence-status-and-the-reported-slope" title="Permanent link">&para;</a></h3>
+<p>A fit has converged when the ELBO changes by less than <code>--fmmr-tol</code> (1e-4) between sweeps. With <code>--fmmr-gamma-tol</code> above 0 the slope must also change by at most that many posterior SDs in a sweep, with an extrapolated remaining change of at most 0.05 SD. <code>fit_status</code> is the first that applies of:</p>
+<table>
+<thead>
+<tr>
+<th><code>fit_status</code></th>
+<th>Condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>failed</code></td>
+<td>The objective became non-finite, or the estimated residual covariance was not positive definite</td>
+</tr>
+<tr>
+<td><code>no_exposure_signal</code></td>
+<td>No exposure effect was fitted (<code>gamma</code> 0, <code>gamma_var</code> 1e6)</td>
+</tr>
+<tr>
+<td><code>max_iter</code></td>
+<td>Not converged within <code>--fmmr-max-iter</code> sweeps</td>
+</tr>
+<tr>
+<td><code>weak_exposure</code></td>
+<td>The largest exposure |z| is below <code>--fmmr-min-exposure-z</code> (never with the default 0)</td>
+</tr>
+<tr>
+<td><code>starts_disagree</code></td>
+<td><code>--fmmr-start both</code> only, see above</td>
+</tr>
+<tr>
+<td><code>converged</code></td>
+<td>Otherwise</td>
+</tr>
+</tbody>
+</table>
+<p>Unless <code>fit_status</code> is <code>converged</code>, or <code>starts_disagree</code> with <code>--fmmr-both-on-disagree resolve</code>, <code>mr_slope</code>, <code>corrected_se</code>, the interval, the variance decomposition, <code>mediated_outcome_effect</code> and <code>total_outcome_effect</code> are <code>NA</code>; <code>gamma</code>, its variances and the SNP effects keep their values.</p>
+<p><strong>Standard errors.</strong> <code>corrected_se</code> is the square root of the one-step corrected variance <code>gamma_total_var</code> (<code>se_type</code> <code>standard</code>) or of the conservative <code>gamma_total_var_conservative</code>, which inflates the expected conditional variance by 1/(1 − rho²) (<code>conservative</code>). <code>--fmmr-se standard</code> (default, as the R package) and <code>conservative</code> fix the choice; <code>auto</code> uses the conservative variance when |rho| ≥ 0.5, so the SE steps up (by about 15% at 0.5) where |rho| crosses 0.5. The interval is <code>gamma ± 1.96 × corrected_se</code>. <code>gamma_var</code> is <strong>not</strong> a standard error: it is the variance of the slope's mean-field factor, which treats the exposure effects as known; it equals the R package's <code>gamma_var</code> and is written for that comparison.</p>
+<p><strong>Residual covariance.</strong> <code>--fmmr-residual total</code> (default) is the R package's model: unit noise variances and correlation <code>rho</code>. <code>estimate</code> re-estimates the 2 × 2 residual covariance after every sweep from the expected residuals, starting from unit variances and the sample correlation (the exposure-only pass of a start estimates the exposure's residual variance the same way). The slope stays on the scale of the total trait SDs; the gain is in the exposure components, since a secondary exposure signal behind a strong lead is tested against the residual rather than the total variance. In this mode <code>--fmmr-rho</code> is an error, the conservative variance (with the estimated residual correlation) is always the SE, <code>resid_var_x</code>, <code>resid_var_y</code> and <code>resid_corr</code> report the estimate, and <code>elbo_shifted</code> is not comparable with <code>total</code> mode. If the estimate leaves the positive-definite region (a variance below 1e-6 or a squared correlation within 1e-8 of 1) the fit ends with <code>fit_status</code> <code>failed</code>. This mode has no counterpart in the R package.</p>
+<h3 id="reading-a-result">Reading a result<a class="headerlink" href="#reading-a-result" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>wald_ratio</code> (<code>lead_z_y / lead_z_x</code> at the lead exposure variant) is the single-variant ratio estimate on the scale of <code>gamma</code>; compare the two when there is one exposure set and no direct set.</li>
+<li>With one exposure signal (<code>n_cs_b</code> ≤ 1, flag <code>single_instrument</code>) a slope carries much the same information as colocalisation and cannot separate mediation from a direct effect of the same variant.</li>
+<li><code>direct_near_exposure</code> (a reported direct set within |r| ≥ 0.9 of a reported exposure set) is how a slope absorbed by a proxy of the exposure variant looks.</li>
+<li><code>outcome_stronger</code> (|<code>lead_z_y</code>| &gt; |<code>lead_z_x</code>|) is typical of the reverse fit of a forward effect. A reverse slope is not evidence of reverse causation.</li>
+<li>With <code>n_active_b</code> 0 the slope is prior-dominated; with <code>converged</code> 0, inspect a longer fit.</li>
+</ul>
+<h3 id="how-much-of-the-outcome-signal-goes-through-the-exposure">How much of the outcome signal goes through the exposure?<a class="headerlink" href="#how-much-of-the-outcome-signal-goes-through-the-exposure" title="Permanent link">&para;</a></h3>
+<p>The variance columns of <code>.fmmr.tsv.gz</code> split the fitted local genetic variance of the outcome. They are on the scale of the standardized adjusted phenotype: <code>outcome_direct_var</code> 0.02 means the direct genetic score from this locus has 2% of the adjusted outcome's variance. With R the in-sample LD matrix, b the exposure effects and a the direct effects, for one posterior draw:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Definition</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>exposure_local_var</code></td>
+<td>B = bᵀRb</td>
+<td>Local genetic variance of the exposure</td>
+</tr>
+<tr>
+<td><code>outcome_mediated_var</code></td>
+<td>M = γ²B</td>
+<td>Outcome variance from local effects through the exposure</td>
+</tr>
+<tr>
+<td><code>outcome_direct_var</code></td>
+<td>D = aᵀRa</td>
+<td>Outcome variance from local effects outside the exposure pathway</td>
+</tr>
+<tr>
+<td><code>outcome_cross_term</code></td>
+<td>C = 2γ bᵀRa</td>
+<td>Twice the covariance of the mediated and direct scores; negative means cancellation</td>
+</tr>
+<tr>
+<td><code>outcome_local_var</code></td>
+<td>T = M + D + C</td>
+<td>Total fitted local genetic variance of the outcome</td>
+</tr>
+<tr>
+<td><code>direct_pathway_share</code></td>
+<td>D / (D + M)</td>
+<td>Share of the direct pathway before the covariance, averaged over draws where it is defined</td>
+</tr>
+<tr>
+<td><code>prob_direct_gt_mediated</code></td>
+<td>P(D &gt; M)</td>
+<td>Probability that direct effects account for more variance than mediated ones (strict comparison)</td>
+</tr>
+</tbody>
+</table>
+<p>The point estimates are approximate posterior means over <code>--fmmr-samples</code> joint draws (seed <code>--fmmr-seed</code>); each has <code>_ci95_low</code> / <code>_ci95_high</code> columns with the 2.5<sup>th</sup> and 97.5<sup>th</sup> percentiles. For each pair of drawn SNP effects the slope is taken from its distribution conditional on those effects, so the summaries account for the dependence between slope and effects and can differ from <code>gamma²</code> × <code>exposure_local_var</code>. They use every fitted effect, including effects whose credible sets were filtered.</p>
+<h3 id="components-and-credible-sets">Components and credible sets<a class="headerlink" href="#components-and-credible-sets" title="Permanent link">&para;</a></h3>
+<p><code>signal_type</code> is <code>exposure_effect</code> or <code>direct_outcome_effect</code>; <code>signal_id</code> is the component number within that family. A component is <code>reported</code> (its set reached the coverage and purity thresholds), <code>low_purity</code>, <code>duplicate</code> (same members as an earlier reported set of the family, <code>duplicate_of</code>) or <code>inactive</code> (prior variance at most 1e-9; set fields <code>NA</code>). Purity is the minimum absolute correlation between members, estimated on a sample of 100 variants for larger sets. <code>--susie-coverage</code> and <code>--susie-min-abs-corr</code> apply to FinemappingMR even when it runs alone. <code>conditional_effect</code> and <code>conditional_sd</code> are the posterior mean and SD <strong>given that the variant carries the component's effect</strong>.</p>
+<h2 id="effect-scales-across-methods">Effect scales across methods<a class="headerlink" href="#effect-scales-across-methods" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Columns</th>
+<th>Units</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SuSiE</td>
+<td><code>mu</code>, <code>mu2</code></td>
+<td>per unit of the SuSiE design column (genotype SD, or allele with <code>--susie-no-standardize</code>), adjusted trait units</td>
+</tr>
+<tr>
+<td>SuSiE</td>
+<td><code>post_beta</code>, <code>post_sd</code></td>
+<td>per ALT allele, adjusted trait units</td>
+</tr>
+<tr>
+<td>mvSuSiE</td>
+<td><code>beta_trait*</code>, <code>sd_trait*</code>, <code>mean_beta_trait*</code></td>
+<td>per ALT allele, adjusted trait units</td>
+</tr>
+<tr>
+<td>FinemappingMR</td>
+<td><code>exposure_effect</code>, <code>direct_outcome_effect</code>, <code>conditional_effect</code>, …</td>
+<td>adjusted trait SDs per SD of the adjusted ALT genotype</td>
+</tr>
+<tr>
+<td>FinemappingMR</td>
+<td><code>gamma</code>, <code>mr_slope</code></td>
+<td>adjusted outcome SDs per adjusted exposure SD</td>
+</tr>
+<tr>
+<td>All</td>
+<td><code>marginal_beta_*</code>, <code>beta</code>, <code>BETA.*</code></td>
+<td>per ALT allele, adjusted trait units</td>
+</tr>
+</tbody>
+</table>
+<p>To convert a FinemappingMR effect, <code>per allele = (effect per SD) × trait_sd / geno_sd</code>, with <code>trait_sd1</code> / <code>trait_sd2</code> from the locus file and <code>geno_sd</code> from the variant block; multiply a slope by <code>trait_sd(outcome) / trait_sd(exposure)</code> for trait units.</p>
+<h2 id="comparing-the-methods-locus-file-preset-and-residual-variance">Comparing the methods: locus file, preset and residual variance<a class="headerlink" href="#comparing-the-methods-locus-file-preset-and-residual-variance" title="Permanent link">&para;</a></h2>
+<h3 id="locus-file">Locus file<a class="headerlink" href="#locus-file" title="Permanent link">&para;</a></h3>
+<p><code>&lt;out&gt;.locus.tsv</code> (plain text, <code>--locus-suffix</code>) has one header line and one row for the run, whatever was requested, so the files of many loci concatenate into one table (drop the repeated headers). It is written after the method files and before the status file. A method's columns repeat what its own files report, with the same digits; they are <code>NA</code> when the method was not requested or its files are header-only. The columns are listed under <a href="#locustsv"><code>.locus.tsv</code></a>. Stratifications they support: FinemappingMR rows with and without an instrument (<code>fmmr_*_n_cs_b</code>, <code>fmmr_*_flags</code>); loci where the outcome has a SuSiE credible set or not (<code>susie_n_cs2</code>, <code>coloc_method</code>); bins of <code>lead_pve1</code>; |<code>trait_corr</code>| below or above 0.5 (where <code>--fmmr-se auto</code> switches); bins of <code>lead_r2_12</code>; <code>mvsusie_n_susie_cs_disjoint</code> &gt; 0, where a shared call may be two distinct variants. A method that wrote no answer (a header-only file, no credible set, a masked slope) should be counted as a negative call, not dropped.</p>
+<h3 id="-residual-variance"><code>--residual-variance</code><a class="headerlink" href="#-residual-variance" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>SuSiE (<code>--susie-residual</code>)</th>
+<th>mvSuSiE (<code>--mvsusie-residual</code>)</th>
+<th>FinemappingMR (<code>--fmmr-residual</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>method</code> (default)</td>
+<td><code>estimate</code></td>
+<td><code>estimate</code></td>
+<td><code>total</code></td>
+</tr>
+<tr>
+<td><code>estimate</code></td>
+<td><code>estimate</code></td>
+<td><code>estimate</code></td>
+<td><code>estimate</code></td>
+</tr>
+<tr>
+<td><code>total</code></td>
+<td><code>total</code></td>
+<td><code>total</code></td>
+<td><code>total</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>--residual-variance estimate</code> or <code>total</code> sets the three per-method options where they were not given; a per-method option on the command line keeps its value. <code>total</code> fixes the noise (co)variance at that of the adjusted traits, so a strong signal elsewhere in the region inflates the noise of all three methods alike; <code>estimate</code> lets each method estimate it inside its own model. In both modes FinemappingMR's slope is in total trait SDs. <code>--mvsusie-residual-var</code> and <code>--mvsusie-residual-corr</code> still fix mvSuSiE's covariance. With <code>estimate</code>, <code>--fmmr-rho</code> is an error and FinemappingMR uses the conservative SE. ELBO values are not comparable between modes.</p>
+<h3 id="-compare-preset-harmonised"><code>--compare-preset harmonised</code><a class="headerlink" href="#-compare-preset-harmonised" title="Permanent link">&para;</a></h3>
+<p>The preset sets common values for a comparison of the methods. It only fills in options that were not given, so an option on the command line wins, and it does not switch a method on. The log lists what it set and what was kept, and the locus file records <code>preset</code>, <code>preset_overrides</code> and the effective settings of every method.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Preset value</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--susie-L</code>, <code>--fmmr-Lx</code>, <code>--fmmr-Ly</code></td>
+<td>10</td>
+<td>same</td>
+</tr>
+<tr>
+<td><code>--susie-max-iter</code>, <code>--mvsusie-max-iter</code></td>
+<td>1000</td>
+<td>same</td>
+</tr>
+<tr>
+<td><code>--fmmr-max-iter</code></td>
+<td>10000</td>
+<td>1000</td>
+</tr>
+<tr>
+<td><code>--susie-tol</code> (SuSiE and mvSuSiE), <code>--fmmr-tol</code></td>
+<td>1e-4</td>
+<td>same</td>
+</tr>
+<tr>
+<td><code>--susie-coverage</code>, <code>--susie-min-abs-corr</code></td>
+<td>0.95, 0.5</td>
+<td>same</td>
+</tr>
+<tr>
+<td><code>--residual-variance</code></td>
+<td><code>total</code></td>
+<td><code>method</code></td>
+</tr>
+<tr>
+<td><code>--mvsusie-prior</code></td>
+<td><code>coloc</code></td>
+<td><code>canonical</code></td>
+</tr>
+<tr>
+<td><code>--fmmr-samples</code>, <code>--fmmr-seed</code></td>
+<td>1000, 1</td>
+<td>same</td>
+</tr>
+</tbody>
+</table>
+<p>With today's defaults the preset is therefore <code>--residual-variance total --mvsusie-prior coloc --fmmr-max-iter 10000</code>. <code>preset</code> is <code>harmonised+custom</code> when an option of the preset was given with another value (a per-method residual option other than <code>total</code>, <code>--mvsusie-residual-var</code> and <code>--mvsusie-residual-corr</code> count); this includes an explicit <code>--fmmr-max-iter 1000</code>.</p>
+<p>The preset does not set the FinemappingMR start, stopping rule, gate or SE (<code>--fmmr-start</code>, <code>--fmmr-both-on-disagree</code>, <code>--fmmr-gamma-tol</code>, <code>--fmmr-min-exposure-z</code>, <code>--fmmr-se</code>). A preset run without them fits FinemappingMR with the R package's settings except for the sweep limit (<code>settings_fmmr</code> shows <code>max_iter=10000;tol=0.0001;gamma_tol=0;min_exposure_z=0;start=reference;both_on_disagree=NA;se=standard</code>); it differs from a default run only for a fit not converged after 1000 sweeps. With <code>--fmmr-robust</code> the order is: an option on the command line, then <code>--fmmr-robust</code>, then the preset (the two agree on <code>--fmmr-max-iter 10000</code>); an option set by <code>--fmmr-robust</code> does not make <code>preset</code> <code>harmonised+custom</code>. The preset uses <code>total</code> because the estimated residual covariance of FinemappingMR has not been calibrated on large regions; <code>--compare-preset harmonised --residual-variance estimate</code> runs the other arm.</p>
+<p>What the preset matches and what it cannot:</p>
+<ul>
+<li>The coloc-matched mvSuSiE prior gives the single-trait and shared classes the weights p1 : p2 : p12. This matches coloc's prior odds of H4 against H1 (p12 / p1). It does not match the odds of a shared against two distinct causal variants, which in coloc depend on the number of variants (<code>prior_odds.H4_H3</code>) and in mvSuSiE do not.</li>
+<li>FinemappingMR has no discrete sharing prior.</li>
+<li>The L budgets differ in meaning: 10 effects per trait (SuSiE), 10 joint effects (mvSuSiE), 10 exposure plus 10 direct effects (FinemappingMR).</li>
+<li><code>--susie-no-standardize</code> and <code>--coloc-abf</code> are not part of the preset.</li>
+</ul>
+<h2 id="batch-runs-files-status-and-exit-codes">Batch runs: files, status and exit codes<a class="headerlink" href="#batch-runs-files-status-and-exit-codes" title="Permanent link">&para;</a></h2>
+<p>These rules apply to every method and are meant for runs over many loci under a workflow manager.</p>
+<p><strong>Complete files only.</strong> Every output is written as <code>&lt;name&gt;.tmp.&lt;pid&gt;</code> in the output directory and renamed to its final name when its method has finished: the association file after the marginal tests, then the SuSiE, coloc, mvSuSiE and FinemappingMR files, then the locus file and the status file. A file under its final name is therefore complete. A file of an earlier run under the same name is removed when the run opens its outputs, the status and locus files first. After a fatal error (exit status 1) or one of the signals SIGTERM, SIGINT, SIGHUP, SIGQUIT and SIGXCPU the temporaries are removed; files of methods that had already finished stay. After removing the temporaries the process ends by the signal itself, so a shell loop over loci stops at Ctrl-C and a shell reports 128 + signal. A signal that was ignored when the program started (<code>nohup</code>, a background job of a non-interactive shell) stays ignored. SIGKILL or a crash can leave <code>*.tmp.&lt;pid&gt;</code> files, never a truncated file under a final name.</p>
+<p><strong>Status file.</strong> <code>&lt;out&gt;.status.tsv</code> (plain text, <code>--status-suffix</code>) is written last, and the status file of an earlier run is the first file removed when the outputs are opened, so its presence means that the last run that opened its outputs reached its end. A run that stops before that (an invalid option, an input file that cannot be read) leaves the files of an earlier run as they were, the status file included: read the status file together with the exit status of the run. It has one row per requested unit: <code>assoc</code>, <code>susie</code> per trait, <code>coloc</code>, <code>mvsusie</code>, <code>fmmr</code> per direction (<code>exposure&gt;outcome</code>). The SuSiE fits that run only for the mvSuSiE start have no row unless they failed: then there is a <code>failed</code> <code>susie</code> row per trait (message <code>SuSiE fit for the mvSuSiE start: ...</code>), the exit status is 2, and the joint fit used its null start (<code>start_status</code> <code>susie_unavailable</code>). The columns are listed under <a href="#statustsv"><code>.status.tsv</code></a>.</p>
+<p><code>status</code> is <code>ok</code>, <code>skipped</code> (a condition of the data does not allow the method; exit status 0 unless <code>--strict</code>) or <code>failed</code> (a numerical failure inside the method; exit status 2). Reasons for <code>skipped</code>: <code>no_variants</code>, <code>no_usable_variants</code>, <code>too_few_samples</code>, <code>zero_trait_variance</code> (all fine-mapping methods; a trait that is constant or a linear combination of the covariates: its sum of squares after the covariate adjustment is at most 1e-20 of the uncentered sum of squares before it, or exactly 0 or not finite after LOCO or <code>--rint-after-adj</code>; the trait SDs, correlation and lead variants of the locus file are then <code>NA</code>), <code>too_many_variants</code> (more than <code>--max-finemap-vars</code> variants loaded; all fine-mapping methods), <code>singular_trait_correlation</code> (mvSuSiE and FinemappingMR when the two adjusted traits are collinear; SuSiE and coloc still run) and <code>dependency_skipped</code> (coloc when the SuSiE fits failed). Reasons for <code>failed</code>: <code>nonfinite_objective</code>, <code>nonfinite_posterior</code>, <code>singular_residual_covariance</code> (a numerical failure inside a fit), <code>out_of_memory</code> and <code>exception</code>. With status <code>ok</code> the reason is <code>.</code>, except <code>no_cs_trait1</code>, <code>no_cs_trait2</code> or <code>no_cs_both</code> for a coloc run that had no pair to test (<code>--coloc-abf never</code>), and <code>singular_traits_explicit_corr</code> when the traits are collinear but <code>--mvsusie-residual-corr</code> or <code>--fmmr-rho</code> supplied the correlation: the fit then runs with a warning and its results are not meaningful.</p>
+<p><strong>Skipped and failed methods.</strong> A skipped method writes all of its files with the header only (the mvSuSiE prior file keeps its rows), with the same header as a complete run (the LBF files included: their number of <code>lbf</code> columns is the requested one). A FinemappingMR direction whose fit fails keeps its row in <code>.fmmr.tsv.gz</code> with <code>fit_status</code> <code>failed</code> and <code>NA</code> rows per variant; the other direction is still fitted. A failed mvSuSiE fit leaves header-only mvSuSiE files. In both cases the files of the other methods are complete and unchanged.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Exit status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>Every requested unit is <code>ok</code> or <code>skipped</code>.</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>At least one unit <code>failed</code>, or, with <code>--strict</code>, was <code>skipped</code>. All files, including the status file, are complete.</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>Fatal error (invalid option, unreadable input, I/O error). No status file of this run; outputs that were not finished are absent.</td>
+</tr>
+<tr>
+<td style="text-align: right;">255</td>
+<td>Fatal error raised inside the genotype reader (for example a <code>.pgen</code> / <code>.bed</code> file that is not a valid genotype file). As for 1.</td>
+</tr>
+<tr>
+<td style="text-align: right;">128 + signal</td>
+<td>The process was ended by a signal: 143 SIGTERM, 130 SIGINT, 129 SIGHUP, as reported by the shell.</td>
+</tr>
+</tbody>
+</table>
+<p>Still fatal (exit status 1) after the outputs were opened: errors reading the inputs, a failed marginal test, an I/O error, an error raised inside an independent SuSiE fit, and a custom mvSuSiE prior that cannot be represented with the residual covariance of the data.</p>
+<p><strong>Option checks.</strong> All option values are checked before any output file is opened; the error names the option. <code>--region</code> must be <code>CHROM:BEG-END</code> with <code>1 &lt;= BEG &lt;= END</code>; it is split at the first colon, so <code>CHROM</code> cannot contain a colon or white space. <code>--pheno-format</code> and <code>--cov-format</code> must be one of their listed values. An integer option outside the 32-bit range is an error. The input files named on the command line (<code>--pgen</code>, <code>--psam</code>, <code>--pivar</code> or <code>--pgen-list</code>, <code>--pheno</code>, <code>--cov</code>, <code>--sample</code>, <code>--loco1</code>, <code>--loco2</code>, <code>--pred</code>) must exist and be readable, also before any output file is opened, so a mistyped path leaves the files of an earlier run in place (the files listed inside <code>--pgen-list</code> and <code>--pred</code> are not checked at this point). Two outputs with the same name (through the <code>--*-suffix</code> options) are an error. An option given without the method that uses it is reported with a warning and ignored, whatever its value: the <code>--fmmr-*</code> options without <code>--fmmr</code>; <code>--mvsusie-residual</code>, <code>--mvsusie-residual-var</code>, <code>--mvsusie-pip-min-lbf</code>, <code>--mvsusie-start</code>, <code>--mvsusie-max-iter</code> and <code>--mvsusie-patterns-suffix</code> without <code>--mvsusie</code> (<code>--mvsusie-prior</code> and <code>--mvsusie-residual-corr</code> without <code>--mvsusie</code> are errors); <code>--coloc-abf</code>, <code>--coloc-abf-prior-sd</code> and the coloc suffixes without <code>--coloc</code>; <code>--coloc-p1</code>, <code>--coloc-p2</code>, <code>--coloc-p12</code> without <code>--coloc</code> or <code>--mvsusie-prior coloc</code>; <code>--susie-max-iter</code>, <code>--susie-residual</code> and <code>--susie-no-standardize</code> when no independent SuSiE fit runs (they are used by <code>--susie</code> and by the SuSiE fits of the mvSuSiE start); <code>--susie-L</code> and <code>--susie-tol</code> without <code>--susie</code> or <code>--mvsusie</code>; <code>--susie-coverage</code>, <code>--susie-min-abs-corr</code>, <code>--max-finemap-vars</code>, <code>--output-lbf</code>, <code>--compare-preset</code> and <code>--residual-variance</code> without any fine-mapping method; the SuSiE suffixes without <code>--susie</code>. <code>--fmmr-both-on-disagree</code> without <code>--fmmr-start both</code> (which includes the default start, <code>reference</code>; its value must still be <code>mask</code> or <code>resolve</code>) and an explicit <code>--fmmr-se standard</code> with <code>--fmmr-residual estimate</code> count as ignored options as well. With <code>--strict</code> every ignored option is an error.</p>
+<p><strong>Memory.</strong> Before the fine-mapping methods start, the log gives a rough estimate of the peak memory: 0.2 GB plus 8 bytes for each entry of the genotype matrix (n × p), of <code>X'X</code> (p × p, when it is built), and of FinemappingMR's LD matrix (usable variants squared). <code>X'X</code> is built once and shared by the methods: 3.2 GB at 20000 variants, the default <code>--max-finemap-vars</code>. A warning is printed above 16 GB.</p>
+<h2 id="limits-and-cautions">Limits and cautions<a class="headerlink" href="#limits-and-cautions" title="Permanent link">&para;</a></h2>
+<p>The numbers below were measured on small simulated loci (at most 400 variants; the FinemappingMR fixtures and simulated loci have 16 to 150 variants and 600 to 20000 samples). None of the methods has been validated at 1000 or more variants per region; in particular the null calibration of mvSuSiE's default residual estimation and PIP threshold at p ≥ 1000 has not been run.</p>
+<p><strong>FinemappingMR, <code>reference</code> start (the default) on a null.</strong> With no causal effect, the reference start can stop at a slope near <code>rho</code> with a small SE and report it as converged. On two fixed null fixtures of <code>tests/fmmr_start.R</code> (<code>T9001</code>, <code>T9010</code>: n 3000, 60 variants, noise correlation 0.8) the default forward fit reported <code>mr_slope</code> 0.675 and 0.658 (SE 0.034 and 0.035) with <code>rho</code> 0.676 and 0.659 and <code>fit_status</code> <code>converged</code>; <code>--fmmr-robust</code> reported 0.016 and 0.002. On the nine other null fixtures of that test the reference start stopped at slopes of 0.17 to 0.54, each with one direct-effect credible set (two <code>converged</code>; seven <code>max_iter</code> at 1000 sweeps, which the default reports as <code>NA</code>). The flag <code>direct_near_exposure</code> and a <code>gamma</code> far from <code>wald_ratio</code> mark such rows.</p>
+<p><strong>FinemappingMR, <code>ratio</code> start and <code>--fmmr-start both</code> under pleiotropy.</strong> On the pleiotropy null fixture <code>PL</code> of <code>tests/fmmr_start.R</code> (true slope 0; a variant with effects on both traits plus an exposure-only and an outcome-only variant) the <code>ratio</code> start converges at <code>gamma</code> 0.714 (SE 0.059), within 0.4 ELBO units of a fit at 0.08 from the <code>zero</code> and <code>reference</code> starts; with <code>--fmmr-residual estimate</code> the ratio start reaches the same false slope. <code>--fmmr-start both</code> reports <code>starts_disagree</code> there. The disagreement rule also masks true effects: on fixture <code>PT</code> (true slope 0.3, an instrument with its own direct effect on the outcome) the two starts converge at 0.72 and 0.19, <code>fit_status</code> is <code>starts_disagree</code> and the slope is <code>NA</code> under <code>mask</code>; the start with the lower ELBO is the one nearer the truth, and the default <code>reference</code> start reports 0.72 (SE 0.061) as converged. With a similar generator and two starts, a reviewer found <code>starts_disagree</code> in 13 of 14 forward fits of a true effect. <code>--fmmr-both-on-disagree resolve</code> reports the higher-ELBO fit, which is not necessarily the nearer one.</p>
+<p><strong>FinemappingMR, reverse direction.</strong> The reverse fit of a real forward effect is not evidence of reverse causation. Its two starts often land at about 0 and about 1/<code>gamma</code> of the forward fit; in 23 small simulated loci with a true forward effect (11 from the generator of <code>tests/fmmr_overlap.R</code>: n 600, 24 variants, slope 0.4; 12 from that of <code>tests/fmmr_residual.R</code>: n 2000, 80 variants, slope 0.15), the reverse row with two starts and the exposure gate at 6 (settings that <code>--fmmr-robust</code> now sets, then the defaults) was <code>starts_disagree</code> in 12 and <code>weak_exposure</code> in 6 more, while no forward fit was affected. The reverse rows under the current defaults were not counted. Read the flag <code>outcome_stronger</code>.</p>
+<p><strong>FinemappingMR, <code>gamma_var</code>.</strong> <code>gamma_var</code> is not a standard error (see <a href="#convergence-status-and-the-reported-slope">Standard errors</a>); use <code>corrected_se</code>. The SE switch of <code>--fmmr-se auto</code> and the conservative SE of <code>--fmmr-residual estimate</code> have not been re-validated for coverage with this binary.</p>
+<p><strong>mvSuSiE, second start.</strong> The SuSiE start is a partial fix for two causal variants in LD being merged into one shared signal. Each extra signal costs about log(number of variants) in the ELBO, so in large regions the merged solution can still win. In a planning prototype (not this binary) with two distinct causal variants at r about 0.8 (z about 9 each) and 400 variants, a shared signal was still reported in 17% of regions with <code>--mvsusie-prior coloc</code> and in 43% with the canonical prior (100% from the null start alone, 30 regions, n 20000), so at 400 variants the second start removed about five in six of these calls with the coloc prior and somewhat more than half with the canonical prior. For larger regions there is only an extrapolation of that prototype by the log(number of variants) cost, not a measurement: it predicts that with the canonical prior 60 to 70% of such regions still report a shared signal at 1000 variants and about 72% at 5000 (10 to 25% at 1000 with the coloc prior), and it was optimistic at 400 variants, where it predicted 5% for the coloc prior against the 17% observed. None of these rates has been measured with this binary or at p ≥ 1000.</p>
+<p><strong>coloc and the mvSuSiE prior.</strong> coloc treats the two traits as if they came from independent samples: the Bayes factors are multiplied and the trait correlation of the shared samples is not used. Its prior odds also differ from those of the canonical mvSuSiE prior: coloc puts prior odds p12/p1 = 0.05 on a shared against a single-trait variant and odds of H4 against H3 that fall with the number of variants, while the canonical prior puts 5/7 on a shared signal at any region size. The two methods' sharing calls are therefore not comparable without <code>--mvsusie-prior coloc</code>, and even then only the H4:H1 odds match.</p>
+<h2 id="option-reference">Option reference<a class="headerlink" href="#option-reference" title="Permanent link">&para;</a></h2>
+<p>Defaults are those printed by <code>region-assoc-twotraits --help</code>. "not set" means the option has no value unless given. Options of a method given without that method are ignored with a warning (see <a href="#batch-runs-files-status-and-exit-codes">Option checks</a>).</p>
+<h3 id="input">Input<a class="headerlink" href="#input" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--pgen</code></td>
+<td>not set</td>
+<td>PLINK2 genotype file (or PLINK1 <code>.bed</code>); with <code>--psam</code> and <code>--pivar</code></td>
+</tr>
+<tr>
+<td><code>--psam</code></td>
+<td>not set</td>
+<td>PLINK2 sample file</td>
+</tr>
+<tr>
+<td><code>--pivar</code></td>
+<td>not set</td>
+<td>Bgzipped, tabix-indexed pvar file</td>
+</tr>
+<tr>
+<td><code>--pgen-list</code></td>
+<td>not set</td>
+<td>File with lines <code>CHROM BEG END PGEN PSAM PIVAR</code>, in place of the three options above</td>
+</tr>
+<tr>
+<td><code>--pheno</code></td>
+<td>not set</td>
+<td>Phenotype matrix containing both traits</td>
+</tr>
+<tr>
+<td><code>--sample</code></td>
+<td>not set</td>
+<td>File mapping sample IDs of the phenotype file to those of the genotype file (columns <code>--colname-pheno-sample</code>, <code>--colname-geno-sample</code>)</td>
+</tr>
+<tr>
+<td><code>--cov</code></td>
+<td>not set</td>
+<td>Covariate matrix (optional)</td>
+</tr>
+<tr>
+<td><code>--loco1</code></td>
+<td>not set</td>
+<td>REGENIE step-1 LOCO predictions of trait 1; must be given with <code>--loco2</code>; same adjustment as <code>--pred</code></td>
+</tr>
+<tr>
+<td><code>--loco2</code></td>
+<td>not set</td>
+<td>REGENIE step-1 LOCO predictions of trait 2</td>
+</tr>
+<tr>
+<td><code>--pred</code></td>
+<td>not set</td>
+<td>REGENIE step-1 <code>*_pred.list</code> listing both traits; the adjusted phenotype is scaled to unit SD, the LOCO prediction of the region's chromosome is subtracted, and (unless <code>--rint-after-adj</code>) the result is rescaled to the original SD</td>
+</tr>
+<tr>
+<td><code>--pheno-format</code></td>
+<td><code>regenie</code></td>
+<td><code>regenie</code>, <code>tensorqtl</code>, <code>tsv-sample-col</code> or <code>tsv-sample-row</code></td>
+</tr>
+<tr>
+<td><code>--missing-str</code></td>
+<td><code>NA</code></td>
+<td>Comma-separated missing-value strings; samples missing either trait are excluded</td>
+</tr>
+<tr>
+<td><code>--cov-format</code></td>
+<td><code>regenie</code></td>
+<td><code>regenie</code>, <code>tsv-sample-col</code> or <code>tsv-sample-row</code></td>
+</tr>
+<tr>
+<td><code>--cov-names</code></td>
+<td>not set</td>
+<td>Covariates to use (all columns when not set); ranges such as <code>PC{1:10}</code> are expanded; as REGENIE's <code>--covarColList</code></td>
+</tr>
+<tr>
+<td><code>--cat-cov-names</code></td>
+<td>not set</td>
+<td>Categorical covariates, replaced by L − 1 indicator columns (first level in sorted order is the reference); as REGENIE's <code>--catCovarList</code></td>
+</tr>
+<tr>
+<td><code>--max-cat-levels</code></td>
+<td>10</td>
+<td>Maximum number of levels of a categorical covariate</td>
+</tr>
+<tr>
+<td><code>--trait1</code></td>
+<td>not set</td>
+<td>Trait ID of the first trait (required); the exposure of the forward FinemappingMR fit</td>
+</tr>
+<tr>
+<td><code>--trait2</code></td>
+<td>not set</td>
+<td>Trait ID of the second trait (required)</td>
+</tr>
+<tr>
+<td><code>--region</code></td>
+<td>not set</td>
+<td><code>CHROM:BEG-END</code> (required)</td>
+</tr>
+<tr>
+<td><code>--min-af</code></td>
+<td>0</td>
+<td>Minimum allele frequency of a variant</td>
+</tr>
+<tr>
+<td><code>--max-af</code></td>
+<td>1</td>
+<td>Maximum allele frequency of a variant</td>
+</tr>
+<tr>
+<td><code>--min-ac</code></td>
+<td>0</td>
+<td>Minimum allele count of a variant</td>
+</tr>
+<tr>
+<td><code>--max-ac</code></td>
+<td>1e9</td>
+<td>Maximum allele count of a variant</td>
+</tr>
+<tr>
+<td><code>--threads</code></td>
+<td>0</td>
+<td>BLAS/LAPACK threads for the linear algebra (0 = library default)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="output">Output<a class="headerlink" href="#output" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--out</code></td>
+<td>not set</td>
+<td>Output prefix</td>
+</tr>
+<tr>
+<td><code>--assoc-suffix</code></td>
+<td><code>.assoc.tsv.gz</code></td>
+<td>Association file</td>
+</tr>
+<tr>
+<td><code>--susie-cs-suffix</code></td>
+<td><code>.susie.cs.tsv.gz</code></td>
+<td>SuSiE credible sets</td>
+</tr>
+<tr>
+<td><code>--susie-lbf-suffix</code></td>
+<td><code>.susie.lbf.tsv.gz</code></td>
+<td>SuSiE per-variant log Bayes factors (<code>--output-lbf</code>)</td>
+</tr>
+<tr>
+<td><code>--susie-effects-suffix</code></td>
+<td><code>.susie.effects.tsv.gz</code></td>
+<td>SuSiE per-effect summary</td>
+</tr>
+<tr>
+<td><code>--coloc-suffix</code></td>
+<td><code>.coloc.tsv.gz</code></td>
+<td>coloc summary, one row per tested pair</td>
+</tr>
+<tr>
+<td><code>--coloc-snp-suffix</code></td>
+<td><code>.coloc.snp.tsv.gz</code></td>
+<td>Per-variant coloc output</td>
+</tr>
+<tr>
+<td><code>--status-suffix</code></td>
+<td><code>.status.tsv</code></td>
+<td>Status file, written last</td>
+</tr>
+<tr>
+<td><code>--locus-suffix</code></td>
+<td><code>.locus.tsv</code></td>
+<td>Locus file, one row per run</td>
+</tr>
+<tr>
+<td><code>--mvsusie-patterns-suffix</code></td>
+<td><code>.mvsusie.patterns.tsv.gz</code></td>
+<td>mvSuSiE pattern file (the other mvSuSiE and FinemappingMR files have fixed suffixes)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cross-method">Cross-method<a class="headerlink" href="#cross-method" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--compare-preset</code></td>
+<td><code>none</code></td>
+<td><code>none</code> or <code>harmonised</code> (see the preset table)</td>
+</tr>
+<tr>
+<td><code>--residual-variance</code></td>
+<td><code>method</code></td>
+<td><code>method</code>, <code>estimate</code> or <code>total</code>; sets <code>--susie-residual</code>, <code>--mvsusie-residual</code> and <code>--fmmr-residual</code> where not given</td>
+</tr>
+</tbody>
+</table>
+<h3 id="auxiliary">Auxiliary<a class="headerlink" href="#auxiliary" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--jump-thres-bp</code></td>
+<td>1000000</td>
+<td>Jump threshold in base pairs for the variant index</td>
+</tr>
+<tr>
+<td><code>--max-allowed-vars</code></td>
+<td>1000000</td>
+<td>Maximum number of variants held in memory at once</td>
+</tr>
+<tr>
+<td><code>--max-finemap-vars</code></td>
+<td>20000</td>
+<td>With more variants loaded in the region every fine-mapping method is skipped (<code>too_many_variants</code>); the association file is still written</td>
+</tr>
+<tr>
+<td><code>--strict</code></td>
+<td>off</td>
+<td>Ignored options are errors, and a skipped method gives exit status 2</td>
+</tr>
+<tr>
+<td><code>--icol-pivar-idx</code></td>
+<td>9</td>
+<td>1-based column of the variant ID in the pvar file</td>
+</tr>
+<tr>
+<td><code>--colname-pheno-sample</code></td>
+<td><code>pheno</code></td>
+<td>With <code>--sample</code>: column of the phenotype-file sample IDs</td>
+</tr>
+<tr>
+<td><code>--colname-geno-sample</code></td>
+<td><code>geno</code></td>
+<td>With <code>--sample</code>: column of the genotype-file sample IDs</td>
+</tr>
+<tr>
+<td><code>--rint-before-adj</code></td>
+<td>off</td>
+<td>Rank-based inverse normal transformation before covariate adjustment</td>
+</tr>
+<tr>
+<td><code>--rint-after-adj</code></td>
+<td>off</td>
+<td>Rank-based inverse normal transformation after covariate adjustment</td>
+</tr>
+<tr>
+<td><code>--score</code></td>
+<td>off</td>
+<td>REGENIE-style score test in the association file (<code>ZSTAT</code> in place of <code>TSTAT</code>)</td>
+</tr>
+<tr>
+<td><code>--space-delim</code></td>
+<td>off</td>
+<td>Input tables are delimited by single spaces instead of tabs</td>
+</tr>
+</tbody>
+</table>
+<h3 id="susie_1">SuSiE<a class="headerlink" href="#susie_1" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--susie</code></td>
+<td>off</td>
+<td>SuSiE fine-mapping of each trait</td>
+</tr>
+<tr>
+<td><code>--susie-L</code></td>
+<td>10</td>
+<td>Maximum number of single effects per SuSiE fit and per joint mvSuSiE fit</td>
+</tr>
+<tr>
+<td><code>--susie-max-iter</code></td>
+<td>1000</td>
+<td>Maximum IBSS sweeps of the SuSiE fits</td>
+</tr>
+<tr>
+<td><code>--susie-coverage</code></td>
+<td>0.95</td>
+<td>Credible-set coverage (SuSiE, mvSuSiE, FinemappingMR)</td>
+</tr>
+<tr>
+<td><code>--susie-min-abs-corr</code></td>
+<td>0.5</td>
+<td>Minimum purity of a reported credible set (SuSiE, mvSuSiE, FinemappingMR)</td>
+</tr>
+<tr>
+<td><code>--susie-tol</code></td>
+<td>1e-4</td>
+<td>Absolute ELBO change for convergence (SuSiE and mvSuSiE)</td>
+</tr>
+<tr>
+<td><code>--susie-no-standardize</code></td>
+<td>off</td>
+<td>Original genotype units in the SuSiE fits; mvSuSiE still uses standardized genotypes</td>
+</tr>
+<tr>
+<td><code>--susie-residual</code></td>
+<td><code>estimate</code></td>
+<td><code>estimate</code> or <code>total</code> (fixed at the sample variance of the adjusted trait)</td>
+</tr>
+<tr>
+<td><code>--output-lbf</code></td>
+<td>off</td>
+<td>Per-variant log Bayes factor files for SuSiE, mvSuSiE and FinemappingMR</td>
+</tr>
+</tbody>
+</table>
+<h3 id="mvsusie">mvSuSiE<a class="headerlink" href="#mvsusie" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--mvsusie</code></td>
+<td>off</td>
+<td>Joint fit of the two traits</td>
+</tr>
+<tr>
+<td><code>--mvsusie-prior</code></td>
+<td>not set (<code>canonical</code>)</td>
+<td><code>canonical</code>, <code>coloc</code> or a pattern file</td>
+</tr>
+<tr>
+<td><code>--mvsusie-residual</code></td>
+<td><code>estimate</code></td>
+<td><code>estimate</code> (re-estimated every sweep) or <code>total</code> (fixed at the covariance of the adjusted traits)</td>
+</tr>
+<tr>
+<td><code>--mvsusie-residual-var</code></td>
+<td>not set</td>
+<td><code>V1,V2</code>: fixed residual variances of the standardized traits, each in (0,1]</td>
+</tr>
+<tr>
+<td><code>--mvsusie-residual-corr</code></td>
+<td>not set</td>
+<td>Fixed residual correlation, strictly between −1 and 1 (default when only <code>--mvsusie-residual-var</code> is given: the sample correlation)</td>
+</tr>
+<tr>
+<td><code>--mvsusie-pip-min-lbf</code></td>
+<td>2</td>
+<td>SNP-level PIPs and mean effects use signals with a credible set or <code>component_lbf</code> at least this value; 0 uses all active signals</td>
+</tr>
+<tr>
+<td><code>--mvsusie-start</code></td>
+<td><code>both</code></td>
+<td><code>both</code> (null start and SuSiE start, higher ELBO reported), <code>default</code> (null start) or <code>susie</code></td>
+</tr>
+<tr>
+<td><code>--mvsusie-max-iter</code></td>
+<td>1000</td>
+<td>Maximum joint sweeps</td>
+</tr>
+</tbody>
+</table>
+<h3 id="coloc_1">coloc<a class="headerlink" href="#coloc_1" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--coloc</code></td>
+<td>off</td>
+<td>coloc of the two traits (requires <code>--susie</code>)</td>
+</tr>
+<tr>
+<td><code>--coloc-p1</code></td>
+<td>1e-4</td>
+<td>Prior probability that a variant is causal for trait 1 only</td>
+</tr>
+<tr>
+<td><code>--coloc-p2</code></td>
+<td>1e-4</td>
+<td>Prior probability that a variant is causal for trait 2 only</td>
+</tr>
+<tr>
+<td><code>--coloc-p12</code></td>
+<td>5e-6</td>
+<td>Prior probability that a variant is causal for both traits</td>
+</tr>
+<tr>
+<td><code>--coloc-abf</code></td>
+<td><code>fallback</code></td>
+<td>Single-signal ABF rows: <code>fallback</code> (only when a trait has no credible set), <code>always</code> or <code>never</code></td>
+</tr>
+<tr>
+<td><code>--coloc-abf-prior-sd</code></td>
+<td>0.15</td>
+<td>Prior SD of the per-allele effect for the ABF, in units of the adjusted trait SD</td>
+</tr>
+</tbody>
+</table>
+<h3 id="finemappingmr_1">FinemappingMR<a class="headerlink" href="#finemappingmr_1" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--fmmr</code></td>
+<td>off</td>
+<td>Sample-overlap FinemappingMR</td>
+</tr>
+<tr>
+<td><code>--fmmr-direction</code></td>
+<td><code>both</code></td>
+<td><code>both</code>, <code>forward</code> (trait 1 to trait 2) or <code>reverse</code></td>
+</tr>
+<tr>
+<td><code>--fmmr-rho</code></td>
+<td>not set</td>
+<td>Overlap correlation (default: Pearson correlation of the two adjusted traits)</td>
+</tr>
+<tr>
+<td><code>--fmmr-Lx</code></td>
+<td>10</td>
+<td>Maximum exposure effects</td>
+</tr>
+<tr>
+<td><code>--fmmr-Ly</code></td>
+<td>10</td>
+<td>Maximum direct outcome effects</td>
+</tr>
+<tr>
+<td><code>--fmmr-robust</code></td>
+<td>off</td>
+<td>Sets <code>--fmmr-start both</code>, <code>--fmmr-gamma-tol 1e-3</code>, <code>--fmmr-max-iter 10000</code>, <code>--fmmr-se auto</code> and <code>--fmmr-min-exposure-z 6</code> where not given</td>
+</tr>
+<tr>
+<td><code>--fmmr-start</code></td>
+<td><code>reference</code></td>
+<td><code>reference</code>, <code>ratio</code>, <code>zero</code> or <code>both</code></td>
+</tr>
+<tr>
+<td><code>--fmmr-max-iter</code></td>
+<td>1000</td>
+<td>Maximum full sweeps. 1000 is the value of the R package's <code>max_iter</code>, whose loop stops after <code>max_iter − 1</code> = 999 sweeps; <code>--fmmr-max-iter 999</code> is the package's exact limit</td>
+</tr>
+<tr>
+<td><code>--fmmr-tol</code></td>
+<td>1e-4</td>
+<td>Absolute ELBO change for convergence</td>
+</tr>
+<tr>
+<td><code>--fmmr-gamma-tol</code></td>
+<td>0</td>
+<td>Also require the slope to change by at most this many posterior SDs per sweep; 0 = ELBO rule alone</td>
+</tr>
+<tr>
+<td><code>--fmmr-min-exposure-z</code></td>
+<td>0</td>
+<td>Slope reported as <code>NA</code> (<code>weak_exposure</code>) below this largest exposure |z|; 0 disables</td>
+</tr>
+<tr>
+<td><code>--fmmr-both-on-disagree</code></td>
+<td><code>mask</code></td>
+<td>With <code>--fmmr-start both</code> only: <code>mask</code> or <code>resolve</code></td>
+</tr>
+<tr>
+<td><code>--fmmr-se</code></td>
+<td><code>standard</code></td>
+<td><code>standard</code>, <code>auto</code> (conservative when |rho| ≥ 0.5) or <code>conservative</code></td>
+</tr>
+<tr>
+<td><code>--fmmr-residual</code></td>
+<td><code>total</code></td>
+<td><code>total</code> (unit variances, correlation <code>rho</code>) or <code>estimate</code></td>
+</tr>
+<tr>
+<td><code>--fmmr-samples</code></td>
+<td>1000</td>
+<td>Posterior draws for the slope uncertainty and variance summaries</td>
+</tr>
+<tr>
+<td><code>--fmmr-seed</code></td>
+<td>1</td>
+<td>Non-negative seed of the draws</td>
+</tr>
+</tbody>
+</table>
+<h2 id="output-columns">Output columns<a class="headerlink" href="#output-columns" title="Permanent link">&para;</a></h2>
+<p>The first column name of every header starts with <code>#</code>, which is left out below. <code>NA</code> marks a value that does not apply. Rows of the fine-mapping files carry the trait IDs (or <code>exposure</code> and <code>outcome</code>) and <code>region</code> (<code>CHROM_BEG_END</code>) so that files of many loci can be concatenated, with two exceptions: <code>.coloc.snp.tsv.gz</code> and <code>.mvsusie.prior.tsv.gz</code> have no trait or region column. Join <code>.coloc.snp.tsv.gz</code> to <code>.coloc.tsv.gz</code> within one run on <code>method</code>, <code>cs1</code>, <code>cs2</code>, <code>idx1</code>, <code>idx2</code>, and add the trait and region keys yourself before concatenating either file across runs. Which files are written: the association, locus and status files always; the SuSiE files with <code>--susie</code>; the coloc files with <code>--coloc</code>; the mvSuSiE files with <code>--mvsusie</code>; the FinemappingMR files with <code>--fmmr</code>; the three LBF files only with <code>--output-lbf</code>.</p>
+<h3 id="variant-block-shared-columns">Variant block (shared columns)<a class="headerlink" href="#variant-block-shared-columns" title="Permanent link">&para;</a></h3>
+<p><code>.fmmr.snp.tsv.gz</code>, <code>.fmmr.cs.tsv.gz</code>, <code>.mvsusie.snp.tsv.gz</code> and <code>.mvsusie.cs.tsv.gz</code> end with this block, with suffixes <code>_x</code> / <code>_y</code> (exposure, outcome) in the FinemappingMR files and <code>_trait1</code> / <code>_trait2</code> in the mvSuSiE files.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>REF</code>, <code>ALT</code></td>
+<td>Reference and effect allele; signed effects always follow ALT</td>
+</tr>
+<tr>
+<td><code>ALT_AF</code>, <code>MAF</code></td>
+<td><code>ALT_AC / AN</code>, and <code>min(ALT_AF, 1 − ALT_AF)</code></td>
+</tr>
+<tr>
+<td><code>ALT_AC</code>, <code>AN</code></td>
+<td>Sum of observed ALT allele counts or dosages, and number of observed allele copies before mean imputation (two per non-missing genotype)</td>
+</tr>
+<tr>
+<td><code>n_genotyped</code>, <code>n_fit</code></td>
+<td>Samples with an observed genotype (<code>AN / 2</code>), and samples in the fit</td>
+</tr>
+<tr>
+<td><code>marginal_beta_*</code>, <code>marginal_se_*</code>, <code>marginal_log10p_*</code></td>
+<td>Marginal effect per ALT allele, its SE and −log10 p of the selected marginal test, for each trait</td>
+</tr>
+<tr>
+<td><code>geno_sd</code></td>
+<td>SD (n − 1) of the covariate-adjusted ALT genotype on the fitted samples</td>
+</tr>
+</tbody>
+</table>
+<h3 id="assoctsvgz"><code>.assoc.tsv.gz</code><a class="headerlink" href="#assoctsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per variant loaded in the region, as in <code>region-assoc</code>. A variant that is unusable after the covariate adjustment prints <code>nan</code> in its statistics.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CHROM</code>, <code>GENPOS</code></td>
+<td>Chromosome and position</td>
+</tr>
+<tr>
+<td><code>ID</code></td>
+<td>Variant ID <code>CHROM:POS:REF:ALT</code></td>
+</tr>
+<tr>
+<td><code>ALLELE0</code>, <code>ALLELE1</code></td>
+<td>Reference and alternative (effect) allele</td>
+</tr>
+<tr>
+<td><code>A1FREQ</code></td>
+<td>ALT allele frequency (AC / AN)</td>
+</tr>
+<tr>
+<td><code>N</code>, <code>N_RR</code>, <code>N_RA</code>, <code>N_AA</code></td>
+<td>Number of genotype calls and counts of REF/REF, REF/ALT and ALT/ALT genotypes</td>
+</tr>
+<tr>
+<td><code>TEST</code></td>
+<td>Always <code>Linear</code></td>
+</tr>
+<tr>
+<td><code>BETA.&lt;trait&gt;</code>, <code>SE.&lt;trait&gt;</code></td>
+<td>Marginal effect per ALT allele and its SE, for each trait ID</td>
+</tr>
+<tr>
+<td><code>TSTAT.&lt;trait&gt;</code></td>
+<td>Wald t-statistic (without <code>--score</code>)</td>
+</tr>
+<tr>
+<td><code>ZSTAT.&lt;trait&gt;</code></td>
+<td>Score z-statistic (with <code>--score</code>, in place of <code>TSTAT</code>)</td>
+</tr>
+<tr>
+<td><code>LOG10P.&lt;trait&gt;</code></td>
+<td>−log10 p of the selected test</td>
+</tr>
+</tbody>
+</table>
+<h3 id="susiecstsvgz"><code>.susie.cs.tsv.gz</code><a class="headerlink" href="#susiecstsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per trait, reported credible set and member variant.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trait</code>, <code>variant</code></td>
+<td>Trait ID and variant ID</td>
+</tr>
+<tr>
+<td><code>pip</code></td>
+<td>Posterior inclusion probability of the variant over the active effects</td>
+</tr>
+<tr>
+<td><code>cs_id</code></td>
+<td>Rank of the set within the trait, in ascending <code>signal_id</code></td>
+</tr>
+<tr>
+<td><code>alpha</code></td>
+<td>Probability that this variant carries the set's single effect</td>
+</tr>
+<tr>
+<td><code>region</code>, <code>n_region_vars</code></td>
+<td>Region and number of variants loaded in it</td>
+</tr>
+<tr>
+<td><code>cs_size</code>, <code>cs_lbf</code></td>
+<td>Number of variants in the set, and the natural-log Bayes factor of its single effect</td>
+</tr>
+<tr>
+<td><code>var_lbf</code></td>
+<td>Natural-log Bayes factor of this variant under that effect</td>
+</tr>
+<tr>
+<td><code>mu</code>, <code>mu2</code></td>
+<td>Posterior mean and second moment given the variant, per unit of the SuSiE design column</td>
+</tr>
+<tr>
+<td><code>af</code>, <code>n</code></td>
+<td>ALT allele frequency, and sample size of the marginal test</td>
+</tr>
+<tr>
+<td><code>beta</code>, <code>se</code>, <code>log10p</code></td>
+<td>Marginal statistics of the selected test, as in the association file</td>
+</tr>
+<tr>
+<td><code>signal_id</code></td>
+<td>Single effect behind the set (<code>idx1</code> / <code>idx2</code> in coloc, <code>lbf.L</code> column)</td>
+</tr>
+<tr>
+<td><code>post_beta</code>, <code>post_sd</code></td>
+<td>Posterior mean and SD given the variant, per ALT allele in adjusted trait units</td>
+</tr>
+<tr>
+<td><code>REF</code>, <code>ALT</code>, <code>MAF</code>, <code>ALT_AC</code>, <code>AN</code>, <code>n_genotyped</code>, <code>geno_sd</code></td>
+<td>As in the <a href="#variant-block-shared-columns">variant block</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="susieeffectstsvgz"><code>.susie.effects.tsv.gz</code><a class="headerlink" href="#susieeffectstsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per trait and single effect, with or without a credible set; the fit-level values are repeated on each row.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trait</code>, <code>region</code></td>
+<td>Trait ID and region</td>
+</tr>
+<tr>
+<td><code>n</code>, <code>n_region_vars</code>, <code>n_usable</code></td>
+<td>Samples, variants loaded, usable variants</td>
+</tr>
+<tr>
+<td><code>signal_id</code></td>
+<td>Single effect, 1 to <code>--susie-L</code></td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td><code>reported</code>, <code>low_purity</code>, <code>duplicate</code> or <code>inactive</code></td>
+</tr>
+<tr>
+<td><code>cs_id</code></td>
+<td><code>cs_id</code> of its reported set, <code>NA</code> if none</td>
+</tr>
+<tr>
+<td><code>prior_variance</code>, <code>effect_lbf</code></td>
+<td>Estimated prior variance (on the scale of the SuSiE design) and natural-log Bayes factor of the effect</td>
+</tr>
+<tr>
+<td><code>lead_variant</code>, <code>lead_alpha</code></td>
+<td>Variant with the largest <code>alpha</code>, and that <code>alpha</code> (<code>NA</code> when inactive)</td>
+</tr>
+<tr>
+<td><code>candidate_set_size</code>, <code>coverage</code>, <code>min_abs_ld</code></td>
+<td>Size, coverage and purity of the candidate set before filtering</td>
+</tr>
+<tr>
+<td><code>duplicate_of</code></td>
+<td><code>signal_id</code> of the earlier set with the same members</td>
+</tr>
+<tr>
+<td><code>niter</code>, <code>converged</code>, <code>elbo</code></td>
+<td>Sweeps, convergence flag and final ELBO of the trait's fit</td>
+</tr>
+<tr>
+<td><code>sigma2</code>, <code>var_y</code></td>
+<td>Residual variance, and sample variance (n − 1) of the adjusted trait</td>
+</tr>
+<tr>
+<td><code>residual_mode</code></td>
+<td><code>estimate</code> or <code>total</code></td>
+</tr>
+<tr>
+<td><code>n_active</code>, <code>n_cs</code></td>
+<td>Number of active effects and of reported sets of the trait</td>
+</tr>
+</tbody>
+</table>
+<h3 id="susielbftsvgz"><code>.susie.lbf.tsv.gz</code><a class="headerlink" href="#susielbftsvgz" title="Permanent link">&para;</a></h3>
+<p>With <code>--output-lbf</code>: one row per trait and loaded variant.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trait</code>, <code>variant</code>, <code>region</code>, <code>n_region_vars</code></td>
+<td>Keys and number of variants loaded</td>
+</tr>
+<tr>
+<td><code>af</code></td>
+<td>ALT allele frequency</td>
+</tr>
+<tr>
+<td><code>pip</code></td>
+<td>Posterior inclusion probability; <code>NA</code> for an unusable variant</td>
+</tr>
+<tr>
+<td><code>lbf.L&lt;k&gt;</code></td>
+<td>Natural-log Bayes factor of the variant under effect k; always <code>--susie-L</code> columns; <code>NA</code> for an effect not fitted (fewer variants than <code>--susie-L</code>) and for an unusable variant; 0 for an effect with prior variance 0</td>
+</tr>
+</tbody>
+</table>
+<h3 id="coloctsvgz"><code>.coloc.tsv.gz</code><a class="headerlink" href="#coloctsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per tested pair (see <a href="#coloc">coloc</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trait1</code>, <code>trait2</code>, <code>region</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>nsnps</code></td>
+<td>Usable variants used</td>
+</tr>
+<tr>
+<td><code>cs1</code>, <code>cs2</code></td>
+<td><code>cs_id</code> of the trait-1 and trait-2 credible sets (<code>NA</code> for an ABF side)</td>
+</tr>
+<tr>
+<td><code>idx1</code>, <code>idx2</code></td>
+<td>Their <code>signal_id</code>, susieR's <code>cs_index</code></td>
+</tr>
+<tr>
+<td><code>hit1</code>, <code>hit2</code></td>
+<td>Variant with the largest log Bayes factor on each side of the row</td>
+</tr>
+<tr>
+<td><code>cs1_size</code>, <code>cs2_size</code>, <code>n_shared</code></td>
+<td>Sizes of the two sets and number of variants in both</td>
+</tr>
+<tr>
+<td><code>PP.H0</code>, <code>PP.H1</code>, <code>PP.H2</code>, <code>PP.H3</code>, <code>PP.H4</code></td>
+<td>Posterior probabilities of the five hypotheses</td>
+</tr>
+<tr>
+<td><code>method</code></td>
+<td><code>susie</code>, <code>mixed</code>, <code>abf</code> or <code>none</code></td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td><code>ok</code>, <code>susie_not_converged</code> or <code>no_credible_set</code></td>
+</tr>
+<tr>
+<td><code>n_cs1</code>, <code>n_cs2</code></td>
+<td>Number of credible sets of each trait</td>
+</tr>
+<tr>
+<td><code>p1</code>, <code>p2</code>, <code>p12</code></td>
+<td>Priors used</td>
+</tr>
+<tr>
+<td><code>lsum.H1</code>, <code>lsum.H2</code>, <code>lsum.H3</code>, <code>lsum.H4</code></td>
+<td>Log sums of the Bayes factors before the priors</td>
+</tr>
+<tr>
+<td><code>prior_odds.H4_H3</code>, <code>prior_odds.H4_H1</code></td>
+<td><code>p12 / ((nsnps − 1) p1 p2)</code> and <code>p12 / p1</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="colocsnptsvgz"><code>.coloc.snp.tsv.gz</code><a class="headerlink" href="#colocsnptsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per coloc row and usable variant. The file has no trait or region column: it joins to <code>.coloc.tsv.gz</code> of the same run on <code>method</code>, <code>cs1</code>, <code>cs2</code>, <code>idx1</code>, <code>idx2</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>variant</code></td>
+<td>Variant ID</td>
+</tr>
+<tr>
+<td><code>method</code>, <code>cs1</code>, <code>cs2</code>, <code>idx1</code>, <code>idx2</code></td>
+<td>The coloc row</td>
+</tr>
+<tr>
+<td><code>lbf1</code>, <code>lbf2</code></td>
+<td>The two log Bayes factors of the variant used by the row</td>
+</tr>
+<tr>
+<td><code>SNP.PP.H4</code></td>
+<td>Probability that this variant is the shared one, given H4</td>
+</tr>
+</tbody>
+</table>
+<h3 id="mvsusiesignalstsvgz"><code>.mvsusie.signals.tsv.gz</code><a class="headerlink" href="#mvsusiesignalstsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per candidate joint signal (1 to min(<code>--susie-L</code>, usable variants)), including inactive signals and those whose sets failed purity or duplicated another. For an inactive signal the columns from <code>p_null</code> on are <code>NA</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trait1</code>, <code>trait2</code>, <code>region</code>, <code>signal_id</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td><code>reported</code>, <code>low_purity</code>, <code>duplicate</code> or <code>inactive</code></td>
+</tr>
+<tr>
+<td><code>n_fit</code>, <code>n_variants</code></td>
+<td>Samples and usable variants of the fit</td>
+</tr>
+<tr>
+<td><code>niter</code>, <code>converged</code>, <code>elbo</code></td>
+<td>Sweeps, convergence flag and final ELBO of the reported fit</td>
+</tr>
+<tr>
+<td><code>start</code></td>
+<td><code>default</code> (null start) or <code>susie</code>: the start of the reported fit</td>
+</tr>
+<tr>
+<td><code>start_status</code></td>
+<td><code>ok</code>, <code>default_only</code>, <code>no_susie_cs</code>, <code>susie_unavailable</code> or <code>susie_start_failed</code></td>
+</tr>
+<tr>
+<td><code>elbo_default_start</code>, <code>elbo_susie_start</code></td>
+<td>Final ELBO of each start; <code>NA</code> when not run</td>
+</tr>
+<tr>
+<td><code>elbo_diff_starts</code></td>
+<td><code>elbo_susie_start</code> − <code>elbo_default_start</code>; clearly positive: the data favour the separate signals of the SuSiE fits</td>
+</tr>
+<tr>
+<td><code>n_susie_cs_trait1</code>, <code>n_susie_cs_trait2</code></td>
+<td>Number of SuSiE credible sets of each trait (<code>NA</code> when the SuSiE fits were not available)</td>
+</tr>
+<tr>
+<td><code>residual_mode</code></td>
+<td><code>estimate</code>, <code>total</code> or <code>fixed</code></td>
+</tr>
+<tr>
+<td><code>residual_var_trait1</code>, <code>residual_var_trait2</code>, <code>residual_corr</code></td>
+<td>Residual covariance of the standardized traits after the last sweep</td>
+</tr>
+<tr>
+<td><code>prior_variance</code></td>
+<td>Fitted scale; times a matrix of the prior file it is the signal's prior covariance under that pattern</td>
+</tr>
+<tr>
+<td><code>component_lbf</code></td>
+<td>Natural-log Bayes factor of the signal</td>
+</tr>
+<tr>
+<td><code>in_pip</code></td>
+<td>1 when the signal counts in the SNP-level PIPs</td>
+</tr>
+<tr>
+<td><code>p_null</code></td>
+<td>Posterior mass on an all-zero pattern (0 with the built-in priors)</td>
+</tr>
+<tr>
+<td><code>p_trait1_only</code>, <code>p_trait2_only</code>, <code>p_shared</code></td>
+<td>Posterior probability that the signal affects trait 1 only, trait 2 only, or both</td>
+</tr>
+<tr>
+<td><code>lfsr_trait1</code>, <code>lfsr_trait2</code></td>
+<td>Signal-level local false sign rate per trait</td>
+</tr>
+<tr>
+<td><code>lbf_trait1</code>, <code>lbf_trait2</code></td>
+<td>Log Bayes factor of each trait alone at the signal's locations (mvsusieR's <code>lbf_outcome</code>)</td>
+</tr>
+<tr>
+<td><code>lead_variant</code>, <code>lead_prob_given_active</code></td>
+<td>Variant with the largest location probability, and that probability</td>
+</tr>
+<tr>
+<td><code>candidate_set_size</code>, <code>coverage</code>, <code>min_abs_ld</code></td>
+<td>Size, coverage and purity of the candidate set before filtering</td>
+</tr>
+<tr>
+<td><code>duplicate_of</code></td>
+<td><code>signal_id</code> of the earlier set with the same members</td>
+</tr>
+<tr>
+<td><code>susie_cs_trait1</code>, <code>susie_cs_trait2</code></td>
+<td><code>cs_id</code> values of the SuSiE sets of that trait linked to the signal (sharing a variant with its credible set, or with its lead variant when it has none, or with lead variants at |r| ≥ <code>--susie-min-abs-corr</code>); <code>.</code> = none, <code>NA</code> = SuSiE fits not available</td>
+</tr>
+<tr>
+<td><code>susie_cs_disjoint</code></td>
+<td>1 when both traits have linked SuSiE sets and no linked trait-1 set shares a variant with a linked trait-2 set</td>
+</tr>
+<tr>
+<td><code>p_pattern.&lt;name&gt;</code></td>
+<td>Posterior probability of each prior pattern, one column per pattern of the prior in use (for example <code>p_pattern.shared_r0.5</code> with <code>canonical</code>, <code>p_pattern.shared_ratio1e2</code> with <code>coloc</code>); 0 for a pattern of weight 0</td>
+</tr>
+</tbody>
+</table>
+<h3 id="mvsusiecstsvgz"><code>.mvsusie.cs.tsv.gz</code><a class="headerlink" href="#mvsusiecstsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per member of a reported joint credible set.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trait1</code>, <code>trait2</code>, <code>region</code>, <code>signal_id</code>, <code>variant</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>prob_given_active</code></td>
+<td>Posterior probability of the signal's location at this variant, given that the signal is active</td>
+</tr>
+<tr>
+<td><code>cs_size</code>, <code>coverage</code>, <code>min_abs_ld</code></td>
+<td>Size, coverage and purity of the set</td>
+</tr>
+<tr>
+<td><code>beta_trait1</code>, <code>sd_trait1</code>, <code>beta_trait2</code>, <code>sd_trait2</code></td>
+<td>Posterior mean and SD of the effect on each trait, given the location and activity, per ALT allele in adjusted trait units</td>
+</tr>
+<tr>
+<td><code>clfsr_trait1</code>, <code>clfsr_trait2</code></td>
+<td>Conditional local false sign rate: the probability that the trait's effect is zero or of the other sign, given that the signal is at this variant</td>
+</tr>
+<tr>
+<td><code>REF</code>, <code>ALT</code>, <code>ALT_AF</code>, <code>MAF</code>, <code>ALT_AC</code>, <code>AN</code>, <code>n_genotyped</code>, <code>n_fit</code>, <code>marginal_beta_trait1</code>, <code>marginal_se_trait1</code>, <code>marginal_log10p_trait1</code>, <code>marginal_beta_trait2</code>, <code>marginal_se_trait2</code>, <code>marginal_log10p_trait2</code>, <code>geno_sd</code></td>
+<td><a href="#variant-block-shared-columns">Variant block</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="mvsusiesnptsvgz"><code>.mvsusie.snp.tsv.gz</code><a class="headerlink" href="#mvsusiesnptsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per usable variant.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trait1</code>, <code>trait2</code>, <code>region</code>, <code>variant</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>pip_any</code></td>
+<td>Probability that at least one signal with <code>in_pip</code> = 1 sits at the variant</td>
+</tr>
+<tr>
+<td><code>pip_trait1</code>, <code>pip_trait2</code></td>
+<td>The same for signals affecting trait 1 (trait 2)</td>
+</tr>
+<tr>
+<td><code>pip_both_traits</code></td>
+<td>max(0, min(<code>pip_trait1</code>, <code>pip_trait2</code>, <code>pip_trait1</code> + <code>pip_trait2</code> − <code>pip_any</code>))</td>
+</tr>
+<tr>
+<td><code>pip_any_all</code></td>
+<td><code>pip_any</code> over every active signal</td>
+</tr>
+<tr>
+<td><code>lfsr_trait1</code>, <code>lfsr_trait2</code></td>
+<td>mvsusieR's per-variant local false sign rate, 1 − max over the <code>in_pip</code> signals of P(signal at this variant) × (1 − <code>clfsr</code>), floor 1e-20; near 1 for a variant no signal places with confidence</td>
+</tr>
+<tr>
+<td><code>mean_beta_trait1</code>, <code>mean_beta_trait2</code></td>
+<td>Posterior mean effect averaged over location and activity of the <code>in_pip</code> signals, per ALT allele in adjusted trait units</td>
+</tr>
+<tr>
+<td><code>cs_ids</code></td>
+<td><code>signal_id</code> of every reported set containing the variant, <code>NA</code> if none</td>
+</tr>
+<tr>
+<td><code>REF</code>, <code>ALT</code>, <code>ALT_AF</code>, <code>MAF</code>, <code>ALT_AC</code>, <code>AN</code>, <code>n_genotyped</code>, <code>n_fit</code>, <code>marginal_beta_trait1</code>, <code>marginal_se_trait1</code>, <code>marginal_log10p_trait1</code>, <code>marginal_beta_trait2</code>, <code>marginal_se_trait2</code>, <code>marginal_log10p_trait2</code>, <code>geno_sd</code></td>
+<td><a href="#variant-block-shared-columns">Variant block</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="mvsusielbftsvgz"><code>.mvsusie.lbf.tsv.gz</code><a class="headerlink" href="#mvsusielbftsvgz" title="Permanent link">&para;</a></h3>
+<p>With <code>--output-lbf</code>: one row per usable variant.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trait1</code>, <code>trait2</code>, <code>region</code>, <code>variant</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>pip_any</code></td>
+<td>As in the SNP file</td>
+</tr>
+<tr>
+<td><code>lbf.L&lt;k&gt;</code></td>
+<td>Natural-log Bayes factor of the variant under joint signal k; always <code>--susie-L</code> columns; 0 in every row for an inactive signal (one the fit removed); <code>NA</code> for a signal not fitted (fewer usable variants than <code>--susie-L</code>)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="mvsusiepatternstsvgz"><code>.mvsusie.patterns.tsv.gz</code><a class="headerlink" href="#mvsusiepatternstsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per candidate signal and prior pattern, signals in the order of the signals file and patterns in the order of the prior file (see <a href="#pattern-log-bayes-factors">Pattern log Bayes factors</a>). Header-only when mvSuSiE is skipped or failed.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trait1</code>, <code>trait2</code>, <code>region</code>, <code>signal_id</code></td>
+<td>Keys, as in the signals file</td>
+</tr>
+<tr>
+<td><code>status</code>, <code>prior_variance</code>, <code>component_lbf</code></td>
+<td>As in the signals file</td>
+</tr>
+<tr>
+<td><code>pattern</code>, <code>prior_weight</code></td>
+<td>Pattern name and its weight in the fit</td>
+</tr>
+<tr>
+<td><code>pattern_lbf</code></td>
+<td>Natural-log Bayes factor of the signal under this pattern alone, without its weight</td>
+</tr>
+<tr>
+<td><code>p_pattern</code></td>
+<td>Posterior probability of the pattern (<code>p_pattern.&lt;name&gt;</code> of the signals file)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="mvsusiepriortsvgz"><code>.mvsusie.prior.tsv.gz</code><a class="headerlink" href="#mvsusiepriortsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per prior pattern; usable as <code>--mvsusie-prior</code> in another run with the same trait order. Written also when mvSuSiE is skipped. The file has no trait or region column.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code>, <code>weight</code></td>
+<td>Pattern name and fixed weight</td>
+</tr>
+<tr>
+<td><code>var_trait1</code>, <code>cov_12</code>, <code>var_trait2</code></td>
+<td>Covariance shape (standardized traits and genotypes)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="fmmrtsvgz"><code>.fmmr.tsv.gz</code><a class="headerlink" href="#fmmrtsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per fitted direction.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>exposure</code>, <code>outcome</code>, <code>region</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>n</code>, <code>nsnps</code></td>
+<td>Samples and usable variants</td>
+</tr>
+<tr>
+<td><code>rho</code>, <code>overlap_score_correlation</code></td>
+<td>The overlap correlation, the same for both directions and written twice: <code>--fmmr-rho</code>, or without it the sample correlation of the adjusted traits. With <code>--fmmr-residual total</code> it is the noise correlation of the model; with <code>estimate</code> the noise covariance is re-estimated every sweep and <code>resid_corr</code> (last columns) is the correlation of the fitted model, which can differ from <code>rho</code></td>
+</tr>
+<tr>
+<td><code>gamma</code></td>
+<td>Fitted slope (posterior mean), always written unless <code>failed</code></td>
+</tr>
+<tr>
+<td><code>gamma_var</code></td>
+<td>Variance of the slope's mean-field factor; not a standard error; 1e6 with no exposure signal</td>
+</tr>
+<tr>
+<td><code>gamma_total_var</code>, <code>gamma_total_var_conservative</code></td>
+<td>One-step corrected variance, and its conservative version (expected conditional variance inflated by 1/(1 − rho²))</td>
+</tr>
+<tr>
+<td><code>niter</code>, <code>converged</code>, <code>elbo_shifted</code></td>
+<td>Completed sweeps, convergence flag, final objective (the ELBO without an additive data-only term)</td>
+</tr>
+<tr>
+<td><code>n_active_b</code>, <code>n_active_a</code></td>
+<td>Components with prior variance above 1e-9, exposure (<code>_b</code>) and direct (<code>_a</code>)</td>
+</tr>
+<tr>
+<td><code>mr_slope</code>, <code>corrected_se</code>, <code>ci95_low</code>, <code>ci95_high</code></td>
+<td>Reported slope, its SE (see <code>se_type</code>) and <code>gamma ± 1.96 × corrected_se</code>; <code>NA</code> unless <code>converged</code> (or <code>starts_disagree</code> with <code>resolve</code>)</td>
+</tr>
+<tr>
+<td><code>fit_status</code></td>
+<td><code>converged</code>, <code>max_iter</code>, <code>weak_exposure</code>, <code>no_exposure_signal</code>, <code>starts_disagree</code> or <code>failed</code></td>
+</tr>
+<tr>
+<td><code>n_fitted_b</code>, <code>n_fitted_a</code></td>
+<td>Fitted components per family</td>
+</tr>
+<tr>
+<td><code>n_cs_b</code>, <code>n_cs_a</code></td>
+<td>Reported credible sets per family</td>
+</tr>
+<tr>
+<td><code>n_cs_variants_b</code>, <code>n_cs_variants_a</code></td>
+<td>Distinct variants across those sets</td>
+</tr>
+<tr>
+<td><code>exposure_local_var</code>, <code>outcome_mediated_var</code>, <code>outcome_direct_var</code>, <code>outcome_cross_term</code>, <code>outcome_local_var</code>, <code>direct_pathway_share</code>, <code>prob_direct_gt_mediated</code></td>
+<td>Variance decomposition (see <a href="#how-much-of-the-outcome-signal-goes-through-the-exposure">How much of the outcome signal goes through the exposure?</a>); <code>NA</code> when <code>mr_slope</code> is <code>NA</code></td>
+</tr>
+<tr>
+<td><code>exposure_local_var_ci95_low</code>, <code>exposure_local_var_ci95_high</code>, <code>outcome_mediated_var_ci95_low</code>, <code>outcome_mediated_var_ci95_high</code>, <code>outcome_direct_var_ci95_low</code>, <code>outcome_direct_var_ci95_high</code>, <code>outcome_cross_term_ci95_low</code>, <code>outcome_cross_term_ci95_high</code>, <code>outcome_local_var_ci95_low</code>, <code>outcome_local_var_ci95_high</code>, <code>direct_pathway_share_ci95_low</code>, <code>direct_pathway_share_ci95_high</code></td>
+<td>2.5<sup>th</sup> and 97.5<sup>th</sup> percentiles of the draws</td>
+</tr>
+<tr>
+<td><code>start</code></td>
+<td>Start of the reported fit (<code>NA</code> for <code>failed</code>)</td>
+</tr>
+<tr>
+<td><code>niter_start</code>, <code>start_converged</code></td>
+<td>Sweeps and convergence of the exposure-only pass (0 and <code>NA</code> for <code>reference</code>)</td>
+</tr>
+<tr>
+<td><code>gamma_alt</code>, <code>elbo_alt</code>, <code>converged_alt</code></td>
+<td>Slope, objective and convergence of the other start of <code>both</code> (<code>NA</code> with one start)</td>
+</tr>
+<tr>
+<td><code>lead_variant_x</code>, <code>lead_z_x</code>, <code>lead_z_y</code></td>
+<td>Usable variant with the largest exposure |z|, and its exposure and outcome scores</td>
+</tr>
+<tr>
+<td><code>wald_ratio</code>, <code>wald_ratio_se</code></td>
+<td><code>w = lead_z_y / lead_z_x</code>, and its delta-method SE <code>sqrt(1 − 2 rho w + w²) / |lead_z_x|</code> with <code>w</code> the Wald ratio and <code>rho</code> the column above; <code>NA</code> when <code>lead_z_x</code> is 0</td>
+</tr>
+<tr>
+<td><code>max_abs_ld_direct_exposure_cs</code></td>
+<td>Largest |r| between a variant of a reported direct set and one of a reported exposure set (<code>NA</code> if either family has none)</td>
+</tr>
+<tr>
+<td><code>n_cs_variants_shared</code></td>
+<td>Variants in a reported set of both families</td>
+</tr>
+<tr>
+<td><code>flags</code></td>
+<td>Comma-separated, <code>NA</code> if none: <code>single_instrument</code> (<code>n_cs_b</code> ≤ 1), <code>direct_near_exposure</code> (<code>max_abs_ld_direct_exposure_cs</code> ≥ 0.9), <code>outcome_stronger</code>, <code>starts_disagree</code></td>
+</tr>
+<tr>
+<td><code>se_type</code></td>
+<td><code>standard</code> or <code>conservative</code>: the variance behind <code>corrected_se</code></td>
+</tr>
+<tr>
+<td><code>residual_mode</code>, <code>resid_var_x</code>, <code>resid_var_y</code>, <code>resid_corr</code></td>
+<td><code>total</code> or <code>estimate</code>, and the noise covariance on the scale of unit total trait variances (1, 1 and <code>rho</code> in <code>total</code> mode)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="fmmrcomponentstsvgz"><code>.fmmr.components.tsv.gz</code><a class="headerlink" href="#fmmrcomponentstsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per fitted component of each family and direction; no rows for a <code>failed</code> direction.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>exposure</code>, <code>outcome</code>, <code>region</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>signal_type</code>, <code>signal_id</code></td>
+<td><code>exposure_effect</code> or <code>direct_outcome_effect</code>, and the component number</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td><code>reported</code>, <code>low_purity</code>, <code>duplicate</code> or <code>inactive</code></td>
+</tr>
+<tr>
+<td><code>duplicate_of</code></td>
+<td>Component with the same set members</td>
+</tr>
+<tr>
+<td><code>candidate_set_size</code>, <code>coverage</code>, <code>min_abs_ld</code></td>
+<td>Size, coverage (sum of member probabilities) and purity of the candidate set before filtering</td>
+</tr>
+<tr>
+<td><code>prior_variance</code>, <code>component_lbf</code></td>
+<td>Fitted prior variance and natural-log Bayes factor of the component</td>
+</tr>
+<tr>
+<td><code>lead_variant</code>, <code>lead_prob</code></td>
+<td>Variant with the highest assignment probability, and that probability</td>
+</tr>
+<tr>
+<td><code>lead_conditional_effect</code>, <code>lead_conditional_sd</code></td>
+<td>Posterior mean and SD of the effect given that the lead variant carries it</td>
+</tr>
+</tbody>
+</table>
+<h3 id="fmmrcstsvgz"><code>.fmmr.cs.tsv.gz</code><a class="headerlink" href="#fmmrcstsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per variant in a reported credible set (a variant in two sets has two rows); no rows for a <code>failed</code> direction.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>component</code>, <code>effect</code></td>
+<td><code>b</code> (exposure) or <code>a</code> (direct), and the component number (original names of <code>signal_type</code>, <code>signal_id</code>)</td>
+</tr>
+<tr>
+<td><code>variant</code></td>
+<td>Variant ID</td>
+</tr>
+<tr>
+<td><code>alpha</code></td>
+<td>Same as <code>variant_prob_given_signal</code></td>
+</tr>
+<tr>
+<td><code>cs_size</code>, <code>coverage</code>, <code>purity</code></td>
+<td>Size, coverage and purity of the set</td>
+</tr>
+<tr>
+<td><code>exposure</code>, <code>outcome</code>, <code>region</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>signal_type</code>, <code>signal_id</code></td>
+<td>Family and component number</td>
+</tr>
+<tr>
+<td><code>variant_prob_given_signal</code></td>
+<td>Probability that this variant carries the component's effect</td>
+</tr>
+<tr>
+<td><code>conditional_effect</code>, <code>conditional_sd</code></td>
+<td>Posterior mean and SD given that this variant carries the effect, in adjusted trait SDs per genotype SD</td>
+</tr>
+<tr>
+<td><code>REF</code>, <code>ALT</code>, <code>ALT_AF</code>, <code>MAF</code>, <code>ALT_AC</code>, <code>AN</code>, <code>n_genotyped</code>, <code>n_fit</code>, <code>marginal_beta_x</code>, <code>marginal_se_x</code>, <code>marginal_log10p_x</code>, <code>marginal_beta_y</code>, <code>marginal_se_y</code>, <code>marginal_log10p_y</code>, <code>geno_sd</code></td>
+<td><a href="#variant-block-shared-columns">Variant block</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="fmmrsnptsvgz"><code>.fmmr.snp.tsv.gz</code><a class="headerlink" href="#fmmrsnptsvgz" title="Permanent link">&para;</a></h3>
+<p>One row per usable variant and direction, including variants outside every set; a <code>failed</code> direction has <code>NA</code> in the fitted columns.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>variant</code></td>
+<td>Variant ID</td>
+</tr>
+<tr>
+<td><code>z_x</code>, <code>z_y</code></td>
+<td>Scores of the exposure and outcome used by the fit</td>
+</tr>
+<tr>
+<td><code>pip_b</code>, <code>pip_a</code>, <code>mean_b</code>, <code>mean_a</code></td>
+<td>Original names, with the same values, of <code>exposure_effect_pip</code>, <code>direct_outcome_effect_pip</code>, <code>exposure_effect</code> and <code>direct_outcome_effect</code> (in that order)</td>
+</tr>
+<tr>
+<td><code>exposure</code>, <code>outcome</code>, <code>region</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>exposure_effect</code>, <code>direct_outcome_effect</code></td>
+<td>Posterior mean effects summed over the components of each family, in adjusted trait SDs per genotype SD</td>
+</tr>
+<tr>
+<td><code>mediated_outcome_effect</code>, <code>total_outcome_effect</code></td>
+<td><code>gamma × exposure_effect</code>, and that plus <code>direct_outcome_effect</code>; <code>NA</code> when <code>mr_slope</code> is <code>NA</code></td>
+</tr>
+<tr>
+<td><code>exposure_effect_pip</code>, <code>direct_outcome_effect_pip</code></td>
+<td>Probability that the variant is in at least one active component of the family</td>
+</tr>
+<tr>
+<td><code>exposure_cs_ids</code>, <code>direct_outcome_cs_ids</code></td>
+<td>Components of every reported set of the family containing the variant, <code>NA</code> if none</td>
+</tr>
+<tr>
+<td><code>REF</code>, <code>ALT</code>, <code>ALT_AF</code>, <code>MAF</code>, <code>ALT_AC</code>, <code>AN</code>, <code>n_genotyped</code>, <code>n_fit</code>, <code>marginal_beta_x</code>, <code>marginal_se_x</code>, <code>marginal_log10p_x</code>, <code>marginal_beta_y</code>, <code>marginal_se_y</code>, <code>marginal_log10p_y</code>, <code>geno_sd</code></td>
+<td><a href="#variant-block-shared-columns">Variant block</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="fmmrlbftsvgz"><code>.fmmr.lbf.tsv.gz</code><a class="headerlink" href="#fmmrlbftsvgz" title="Permanent link">&para;</a></h3>
+<p>With <code>--output-lbf</code>: one row per usable variant, direction and family.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>exposure</code>, <code>outcome</code>, <code>region</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>signal_type</code>, <code>variant</code></td>
+<td>Family and variant</td>
+</tr>
+<tr>
+<td><code>pip</code></td>
+<td>Inclusion probability in that family</td>
+</tr>
+<tr>
+<td><code>lbf.L&lt;k&gt;</code></td>
+<td>Natural-log Bayes factor under component k; always max(<code>--fmmr-Lx</code>, <code>--fmmr-Ly</code>) columns; <code>NA</code> for a component the family did not fit, and in every column of a <code>failed</code> direction; 0 for prior variance 0</td>
+</tr>
+</tbody>
+</table>
+<h3 id="locustsv"><code>.locus.tsv</code><a class="headerlink" href="#locustsv" title="Permanent link">&para;</a></h3>
+<p>One row per run (see <a href="#locus-file">Locus file</a>). Status columns take <code>ok</code>, <code>skipped</code>, <code>failed</code> or <code>NA</code> (not requested).</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema</code></td>
+<td><code>twotraits-locus-1</code>; changes with any change of the columns</td>
+</tr>
+<tr>
+<td><code>trait1</code>, <code>trait2</code>, <code>region</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>n</code>, <code>n_cov_df</code>, <code>n_variants</code>, <code>n_usable</code></td>
+<td>Samples, covariate degrees of freedom, variants loaded, usable variants</td>
+</tr>
+<tr>
+<td><code>trait_sd1</code>, <code>trait_sd2</code>, <code>trait_corr</code></td>
+<td>SD (n − 1) and correlation of the adjusted traits; <code>trait_corr</code> is FinemappingMR's default <code>rho</code> and the start of mvSuSiE's residual correlation</td>
+</tr>
+<tr>
+<td><code>lead_variant1</code>, <code>lead_log10p1</code>, <code>lead_pve1</code>, <code>lead_variant2</code>, <code>lead_log10p2</code>, <code>lead_pve2</code></td>
+<td>For each trait: the usable variant with the largest squared correlation with the adjusted trait (first on ties; FinemappingMR's <code>lead_variant_x</code>), its <code>LOG10P</code> in the association file, and that squared correlation</td>
+</tr>
+<tr>
+<td><code>lead_r2_12</code></td>
+<td>Squared correlation between the two lead variants (1 when they are the same)</td>
+</tr>
+<tr>
+<td><code>susie_status</code>, <code>susie_n_cs1</code>, <code>susie_n_cs2</code>, <code>susie_converged1</code>, <code>susie_converged2</code>, <code>susie_resid_var_ratio1</code>, <code>susie_resid_var_ratio2</code></td>
+<td>Status, credible sets and convergence of each SuSiE fit, and <code>sigma2 / var_y</code> (about 1 minus the variance explained; 1 with <code>--susie-residual total</code>); filled also when the fits ran only for the mvSuSiE start</td>
+</tr>
+<tr>
+<td><code>coloc_status</code>, <code>coloc_method</code>, <code>coloc_n_pairs</code></td>
+<td>Status; the kind of rows that give the locus answer (<code>susie</code>, else <code>mixed</code>, else <code>abf</code>; <code>none</code> when there is nothing to test); the number of rows of that kind</td>
+</tr>
+<tr>
+<td><code>coloc_max_pp_h4</code>, <code>coloc_pp_h3_at_max</code>, <code>coloc_cs1_at_max</code>, <code>coloc_cs2_at_max</code></td>
+<td>Largest <code>PP.H4</code> among those rows, with <code>PP.H3</code>, <code>cs1</code> and <code>cs2</code> of that row</td>
+</tr>
+<tr>
+<td><code>coloc_abf_pp_h4</code>, <code>coloc_abf_pp_h3</code></td>
+<td><code>PP.H4</code> and <code>PP.H3</code> of the <code>abf</code> row when one was written</td>
+</tr>
+<tr>
+<td><code>mvsusie_status</code>, <code>mvsusie_n_cs</code>, <code>mvsusie_niter</code>, <code>mvsusie_converged</code></td>
+<td>Status, reported sets, sweeps and convergence of the reported joint fit</td>
+</tr>
+<tr>
+<td><code>mvsusie_start</code>, <code>mvsusie_start_status</code>, <code>mvsusie_elbo_diff_starts</code></td>
+<td><code>start</code>, <code>start_status</code> and <code>elbo_diff_starts</code> of the signals file</td>
+</tr>
+<tr>
+<td><code>mvsusie_n_susie_cs_disjoint</code></td>
+<td>Reported joint sets with <code>susie_cs_disjoint</code> = 1 (<code>NA</code> without SuSiE fits)</td>
+</tr>
+<tr>
+<td><code>mvsusie_residual_mode</code>, <code>mvsusie_resid_var1</code>, <code>mvsusie_resid_var2</code>, <code>mvsusie_resid_corr</code></td>
+<td>Residual columns of the signals file</td>
+</tr>
+<tr>
+<td><code>mvsusie_max_p_shared</code>, <code>mvsusie_signal_at_max</code></td>
+<td>Largest <code>p_shared</code> over the reported sets, and its <code>signal_id</code></td>
+</tr>
+<tr>
+<td><code>fmmr_rho</code>, <code>fmmr_residual_mode</code></td>
+<td><code>rho</code> and <code>residual_mode</code> of <code>.fmmr.tsv.gz</code></td>
+</tr>
+<tr>
+<td><code>fmmr_fwd_status</code>, <code>fmmr_fwd_fit_status</code>, <code>fmmr_fwd_gamma</code>, <code>fmmr_fwd_mr_slope</code>, <code>fmmr_fwd_corrected_se</code>, <code>fmmr_fwd_n_cs_b</code>, <code>fmmr_fwd_n_cs_a</code>, <code>fmmr_fwd_niter</code>, <code>fmmr_fwd_converged</code>, <code>fmmr_fwd_flags</code>, <code>fmmr_fwd_se_type</code>, <code>fmmr_fwd_resid_var_x</code>, <code>fmmr_fwd_resid_var_y</code>, <code>fmmr_fwd_resid_corr</code></td>
+<td>Forward direction (trait 1 → trait 2): unit status as in the status file, then the columns of that name in its <code>.fmmr.tsv.gz</code> row</td>
+</tr>
+<tr>
+<td><code>fmmr_rev_status</code>, <code>fmmr_rev_fit_status</code>, <code>fmmr_rev_gamma</code>, <code>fmmr_rev_mr_slope</code>, <code>fmmr_rev_corrected_se</code>, <code>fmmr_rev_n_cs_b</code>, <code>fmmr_rev_n_cs_a</code>, <code>fmmr_rev_niter</code>, <code>fmmr_rev_converged</code>, <code>fmmr_rev_flags</code>, <code>fmmr_rev_se_type</code>, <code>fmmr_rev_resid_var_x</code>, <code>fmmr_rev_resid_var_y</code>, <code>fmmr_rev_resid_corr</code></td>
+<td>The same for the reverse direction (trait 2 → trait 1)</td>
+</tr>
+<tr>
+<td><code>preset</code>, <code>preset_overrides</code>, <code>residual_variance</code></td>
+<td><code>none</code>, <code>harmonised</code> or <code>harmonised+custom</code>; the preset options given with another value (<code>NA</code> if none); the value of <code>--residual-variance</code>; <code>NA</code> without a fine-mapping method</td>
+</tr>
+<tr>
+<td><code>settings_susie</code>, <code>settings_coloc</code>, <code>settings_mvsusie</code>, <code>settings_fmmr</code></td>
+<td>Effective settings of each requested method, as <code>settings</code> in the status file</td>
+</tr>
+</tbody>
+</table>
+<h3 id="statustsv"><code>.status.tsv</code><a class="headerlink" href="#statustsv" title="Permanent link">&para;</a></h3>
+<p>One row per requested unit (see <a href="#batch-runs-files-status-and-exit-codes">Batch runs</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema</code>, <code>version</code>, <code>git</code></td>
+<td><code>twotraits-status-1</code> (changes with any change of these columns), program version and commit</td>
+</tr>
+<tr>
+<td><code>region</code>, <code>trait1</code>, <code>trait2</code></td>
+<td>Keys</td>
+</tr>
+<tr>
+<td><code>method</code>, <code>unit</code></td>
+<td><code>assoc</code> <code>.</code>; <code>susie</code> and the trait; <code>coloc</code> <code>pair</code>; <code>mvsusie</code> <code>joint</code>; <code>fmmr</code> and <code>exposure&gt;outcome</code></td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td><code>ok</code>, <code>skipped</code> or <code>failed</code></td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td><code>.</code> or a code (see <a href="#batch-runs-files-status-and-exit-codes">Batch runs</a>)</td>
+</tr>
+<tr>
+<td><code>message</code></td>
+<td>One line of detail; for an <code>fmmr</code> unit that ran, its <code>fit_status</code></td>
+</tr>
+<tr>
+<td><code>n</code>, <code>n_variants</code>, <code>n_usable</code></td>
+<td>Samples, variants loaded, usable variants</td>
+</tr>
+<tr>
+<td><code>niter</code>, <code>converged</code>, <code>n_cs</code></td>
+<td>Sweeps, convergence flag and reported sets of the fit (<code>fmmr</code>: exposure plus direct sets; <code>coloc</code>: rows tested); <code>NA</code> when not applicable</td>
+</tr>
+<tr>
+<td><code>seconds</code></td>
+<td>Wall time of the unit (<code>fmmr</code>: both directions together); leave it out when comparing files</td>
+</tr>
+<tr>
+<td><code>peak_gb_est</code></td>
+<td>The memory estimate of the log (<code>NA</code> when no fine-mapping method ran)</td>
+</tr>
+<tr>
+<td><code>settings</code></td>
+<td>Effective settings as <code>key=value;…</code>; for <code>fmmr</code>, <code>se</code> is <code>conservative</code> with <code>--fmmr-residual estimate</code> and the last key is <code>robust=yes|no</code>; for <code>mvsusie</code> the last key is <code>prior_weights=w1/w2/w12</code> (trait 1 only, trait 2 only, both)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="reproducing-the-checks">Reproducing the checks<a class="headerlink" href="#reproducing-the-checks" title="Permanent link">&para;</a></h2>
+<p><code>tests/run_all.sh bin/qpgentools</code> runs every test against a binary (see <code>tests/README.md</code>); <code>--reference</code> adds the comparisons with the R packages. The tests relevant here:</p>
+<ul>
+<li><code>tests/susie_coloc.R</code>: SuSiE and coloc outputs; with <code>--reference</code> against susieR (0.16 or later) and coloc.</li>
+<li><code>tests/mvsusie.R</code> and <code>tests/mvsusie_scenarios.R</code>: the joint fit against a package-free R implementation (<code>tests/testlib/mvsusie_ref.R</code>) in every mode, fixed-seed scenarios (merged signals and the second start, shared control, secondary signal, prior units, null region), the point-null extension against direct integration, and the pattern file; with <code>--reference</code> against mvsusieR 0.0.3.0518 (commit <code>9f28916</code>), loosely against mvsusieR 0.3 or later.</li>
+<li><code>tests/fmmr_overlap.R bin/qpgentools /path/to/finemappingMR</code>: scores, slope, ELBO and uncertainty against the R package run with the defaults (no option restating the package's settings), the reverse fit against a swapped-trait run, component and membership reports, LBFs, allele and sample counts, and the variance summaries against an independent posterior simulation.</li>
+<li><code>tests/fmmr_start.R</code>: the null and pleiotropy fixtures quoted under <a href="#limits-and-cautions">Limits and cautions</a>, the starts, the defaults, <code>--fmmr-robust</code> against its five options, <code>starts_disagree</code> and <code>--fmmr-both-on-disagree</code>.</li>
+<li><code>tests/fmmr_residual.R</code>: <code>--fmmr-residual estimate</code> against a package-free R implementation (<code>tests/testlib/fmmr_ref.R</code>).</li>
+<li><code>tests/schema.R</code>, <code>tests/invariance.R</code>, <code>tests/isolation.R</code>, <code>tests/validation.py</code>, <code>tests/output_open.py</code>: golden headers, invariances (trait swap, units, standardization, preset), batch-run behaviour, option checks.</li>
+<li><code>tests/docs_options.py</code>: this page's option table against <code>--help</code> and its column tables against the golden headers.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.indexes", "navigation.sections"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

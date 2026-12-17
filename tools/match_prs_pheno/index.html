@@ -11,10 +11,10 @@
         <link rel="canonical" href="https://hyunminkang.github.io/qpgen/tools/match_prs_pheno/">
       
       
-        <link rel="prev" href="../region_assoc/">
+        <link rel="prev" href="../region_assoc_twotraits/">
       
       
-        <link rel="next" href="../match_plp_geno/">
+        <link rel="next" href="../match_prs_pheno_methods/">
       
       
         
@@ -606,6 +606,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -798,6 +802,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../region_assoc_twotraits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    region-assoc-twotraits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -894,6 +926,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#auto-lambda-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Auto-lambda options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#handling-missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Handling missing values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#expected-output" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -919,6 +973,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../match_prs_pheno_methods/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-prs-pheno methods
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1103,6 +1185,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#auto-lambda-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Auto-lambda options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#handling-missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Handling missing values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#expected-output" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1147,6 +1251,7 @@
 <h1 id="qpgentools-match-prs-pheno">qpgentools match-prs-pheno<a class="headerlink" href="#qpgentools-match-prs-pheno" title="Permanent link">&para;</a></h1>
 <h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
 <p><code>qpgentools match-prs-pheno</code> matches samples between PRS (Polygenic Risk Score) and phenotype matrices. It is typically used for sample identity verification or to detect sample swaps by correlating genetically predicted risks (PRS) with observed phenotypes across multiple traits. The tool identifies the best matching PRS profile for each phenotype sample.</p>
+<p>A detailed description of the framework, the scores, the automatic shrinkage and the treatment of missing values is given on the <a href="../match_prs_pheno_methods/">methods page</a>.</p>
 <p>A typical running example command is given below:</p>
 <div class="highlight"><pre><span></span><code>qpgentools<span class="w"> </span>match-prs-pheno<span class="w"> </span>--prs<span class="w"> </span><span class="o">[</span>prs_matrix<span class="o">]</span><span class="w"> </span>--pheno<span class="w"> </span><span class="o">[</span>pheno_matrix<span class="o">]</span><span class="w"> </span>--out<span class="w"> </span><span class="o">[</span>out_prefix<span class="o">]</span>
 </code></pre></div>
@@ -1158,6 +1263,10 @@
 </ul>
 <h2 id="additional-options">Additional Options<a class="headerlink" href="#additional-options" title="Permanent link">&para;</a></h2>
 <ul>
+<li><code>--cov-names</code> : Comma-separated covariates (column names in <code>--cov</code>) to use, as REGENIE's <code>--covarColList</code>. Ranges such as <code>PC{1:10}</code> are expanded. Covariates in <code>--cat-cov-names</code> are always used. Other columns are ignored and not parsed. Default: all columns. See <a href="../../formats/phenotypes/#categorical-and-selected-covariates">Categorical and selected covariates</a>.</li>
+<li><code>--cat-cov-names</code> : Comma-separated covariates to treat as categorical, as REGENIE's <code>--catCovarList</code>. A covariate with L levels is replaced by L-1 indicator columns. Without <code>--cov-impute-mean</code>, levels are counted after samples with a missing covariate are dropped. With it, a missing level is imputed in every indicator by the level frequencies.</li>
+<li><code>--max-cat-levels</code> : Maximum number of levels of a categorical covariate, as REGENIE's <code>--maxCatLevels</code> (default: 10).</li>
+<li><code>--space-delim</code> : Read input tables (phenotype/covariate matrices, pair files, sample/trait/variant lists) as delimited by single spaces instead of tabs (default: tab-delimited). See <a href="../../formats/phenotypes/#delimiters">Phenotype file formats</a>.</li>
 <li><code>--cov</code> : Input covariate matrix file (optional). If provided, phenotypes will be adjusted for covariates before matching.</li>
 <li><code>--sample-tsv</code> : TSV file containing sample ID mapping between PRS and phenotype files. Format: <code>[PRS_SAMPLE_ID] [PHENO_SAMPLE_ID]</code>. </li>
 <li><code>--trait-tsv</code> : TSV file containing trait ID mapping between PRS and phenotype files. Format: <code>[PRS_TRAIT_ID] [PHENO_TRAIT_ID]</code>.</li>
@@ -1165,27 +1274,55 @@
 <li><code>--prs-format</code> : Format of the PRS file (default: 'regenie'). Options: 'regenie', 'tsv-sample-col', 'tsv-sample-row'.</li>
 <li><code>--pheno-format</code> : Format of the phenotype file (default: 'regenie'). Options: 'regenie', 'tensorqtl', 'tsv-sample-col', 'tsv-sample-row'.</li>
 <li><code>--cov-format</code> : Format of the covariate file (default: 'regenie'). Options: 'regenie', 'tsv-sample-col', 'tsv-sample-row'.</li>
+<li><code>--missing-str</code> : Comma-separated strings that represent missing values in the phenotype and covariate matrices (default: <code>NA</code>). The PRS matrix must not contain missing values; the program stops with an error if it does.</li>
+<li><code>--missing-as-mean</code> : Impute missing phenotype values with the mean of the observed values of that trait and treat them as observed from then on (default: false). See <a href="#handling-missing-values">Handling missing values</a>.</li>
+<li><code>--missing-as-half-min</code> : Impute missing phenotype values with half of the minimum observed value of that trait and treat them as observed, the usual convention when missing means below a detection limit, as in metabolomics (default: false). Assumes positive measurements; a warning is issued for traits whose minimum is not positive. Cannot be combined with <code>--missing-as-mean</code>.</li>
+<li><code>--cov-impute-mean</code> : When covariates contain missing values, mean-impute them (using the mean of observed samples per covariate) instead of dropping samples with any missing covariate (default: false). See <a href="#handling-missing-values">Handling missing values</a>.</li>
 <li><code>--rint</code> : Perform rank-based inverse normal transformation on phenotypes after covariate adjustment (default: false).</li>
-<li><code>--mahalanobis</code> : Use Mahalanobis distance for matching, which accounts for correlations between traits (default: false).</li>
+<li><code>--mahalanobis</code> : Account for correlations between traits by whitening the profiles with a shrunk covariance matrix before computing the cosine similarity (default: false). With <code>--lambda 1</code> this is identical to the default independence score, computed by a slower route.</li>
 <li><code>--weight-prs-mh</code> : Weight given to the PRS covariance when the PRS and phenotype covariances are blended into the Mahalanobis metric, as <code>w * COV_prs + (1 - w) * COV_pheno</code> (default: 0.5). Only used with <code>--mahalanobis</code>.</li>
-<li><code>--ledoit-wolf</code> : Estimate the shrinkage intensity for the covariance matrix by Ledoit-Wolf shrinkage instead of using a fixed <code>--lambda</code> (default: false). Requires <code>--lambda 0</code>; combining a non-zero <code>--lambda</code> with <code>--ledoit-wolf</code> is an error. Only used with <code>--mahalanobis</code>.</li>
-<li><code>--lambda</code> : Fixed shrinkage parameter for the Mahalanobis covariance, applied as <code>(1 - lambda) * COV + lambda * I</code>. Must be between 0 and 1 (default: 0.0). Only used with <code>--mahalanobis</code>.</li>
+<li><code>--lambda</code> : Fixed shrinkage parameter for the Mahalanobis covariance, applied as <code>(1 - lambda) * COV + lambda * I</code>. Must be between 0 and 1 (default: 0.0, i.e. no shrinkage). Values around 0.3 to 0.6 typically perform far better than 0 or 1; see <code>--auto-lambda</code>. Only used with <code>--mahalanobis</code>.</li>
+<li><code>--no-norm</code> : Use the legacy independence score, the weighted inner product divided by the total absolute weight of the observed traits, instead of the weighted cosine similarity (default: false). Not applicable with <code>--mahalanobis</code>. See the <a href="../match_prs_pheno_methods/#21-without-mahalanobis-weighted-cosine-similarity">methods page</a>.</li>
+<li><code>--exact-norm</code> : When phenotypes have missing values, compute each PRS norm over the traits observed for the phenotyped sample instead of over all traits (default: false). Without <code>--mahalanobis</code>, or with <code>--lambda 1</code>, this costs one extra matrix product; with other lambda values it costs one pass per distinct missingness pattern.</li>
 <li><code>--min-weight</code> : Minimum weight (correlation) per trait to include in the analysis; traits below this are given zero weight (default: 0.0).</li>
 <li><code>--z-threshold</code> : Z-score threshold for declaring a lenient match (default: 1.96).</li>
 <li><code>--z-diff</code> : Z-score difference between the best and second-best match to declare a clear match (default: 2.0).</li>
 <li><code>--threads</code> : Number of threads used by Eigen for the matrix operations (default: 1).</li>
 </ul>
+<h2 id="auto-lambda-options">Auto-lambda options<a class="headerlink" href="#auto-lambda-options" title="Permanent link">&para;</a></h2>
+<p>These options apply with <code>--mahalanobis</code> and control the automatic choice of the shrinkage parameter.</p>
+<ul>
+<li><code>--auto-lambda</code> : Choose the Mahalanobis shrinkage parameter automatically (default: false). The phenotyped samples with a mapped PRS sample are scored against all PRS samples for candidate values of lambda, and the value maximizing the separation of the self match is selected by golden-section search over 0 to 1. Requires <code>--lambda 0</code> (the default) and a sample mapping or shared sample IDs. Costs roughly ten scoring passes. Only used with <code>--mahalanobis</code>.</li>
+<li><code>--auto-lambda-metric</code> : Criterion maximized by <code>--auto-lambda</code> (default: <code>mean-log-softmax</code>, the mean log-probability of the self match under a softmax over the Z-scores of all candidates). Alternatives: <code>mean-z</code> (mean self Z-score) and <code>mrr</code> (mean reciprocal rank of the self match).</li>
+<li><code>--auto-lambda-min-self</code> : Minimum number of phenotyped samples with a mapped PRS sample and at least one observed trait required for tuning (default: 100). Fewer is an error, since the criterion would be too noisy; check the sample mapping, set <code>--lambda</code> manually, or lower the threshold.</li>
+<li><code>--auto-lambda-min-best</code> : Minimum number of mapped samples whose own PRS sample ranks first at the tuned lambda (default: 100; 0 disables the check). Fewer is an error. It usually indicates a mismatched sample mapping, for example completely mismatched IDs, which also invalidates the trait weights estimated from the same mapping. The log reports the self-best count and fraction at the tuned lambda.</li>
+</ul>
+<h2 id="handling-missing-values">Handling missing values<a class="headerlink" href="#handling-missing-values" title="Permanent link">&para;</a></h2>
+<p>Missing phenotype values (strings listed in <code>--missing-str</code>, <code>NA</code> by default) are ignored by default rather than imputed. Two alternatives impute them before any other processing and then treat them as observed: <code>--missing-as-mean</code> fills each missing cell with the trait's observed mean, and <code>--missing-as-half-min</code> fills it with half of the trait's observed minimum, the usual convention when a missing measurement indicates a value below the detection limit. With imputation, <code>N.Traits</code> counts all traits with non-zero weight. Under the default, concretely:</p>
+<ul>
+<li>Each trait is standardized using the mean and standard deviation of its observed values only. Missing cells contribute nothing to any downstream inner product.</li>
+<li>Per-trait weights (<code>Weight</code> in the weights file) are estimated from the matched samples in which the phenotype is observed; <code>N.Obs</code> reports that count.</li>
+<li>For each phenotyped sample, the score is computed over its observed traits only. <code>N.Traits</code> reports the number of observed traits with non-zero weight.</li>
+<li>The score is a weighted cosine similarity in both modes. Its numerator and the phenotype norm run over the observed traits only. The PRS norm is computed over all traits by default; <code>--exact-norm</code> restricts it to the observed traits of each phenotyped sample. With <code>--mahalanobis</code>, the trait covariance is estimated from the standardized matrix with missing cells at zero (mean imputation), and the cross term is restricted to the observed traits on both sides.</li>
+<li>With <code>--cov</code>, traits with missing values are adjusted by regressing on the covariates using only their observed samples. Traits without missing values are adjusted together in a single batch.</li>
+<li>With <code>--rint</code>, the rank-based inverse normal transformation is applied to the observed values of each trait.</li>
+<li>A phenotyped sample with no observed trait of non-zero weight is reported with <code>MatchStatus</code> <code>NO_OBS_TRAITS</code>, <code>N.Traits</code> 0 and <code>NA</code> in all numeric columns.</li>
+</ul>
+<p>Missing covariate values are handled by dropping every sample with at least one missing covariate from the phenotype matrix before adjustment. The number of dropped samples is reported in the log, and these samples do not appear in the output. Use <code>--cov-impute-mean</code> to keep them with mean-imputed covariates instead.</p>
+<p>The PRS matrix is assumed to be complete. If it contains a value matching <code>--missing-str</code>, the program stops with an error.</p>
+<p>Matching on fewer than 10 traits is unreliable, so the command warns when fewer than 10 phenotypes have a non-zero weight, and when some phenotyped samples have fewer than 10 observed traits with non-zero weight. The warning gives their number and a few examples. Such samples are still matched and reported; <code>N.Traits</code> gives their count, so they can be filtered afterwards. There is no threshold on the number of samples per trait.</p>
 <h2 id="expected-output">Expected Output<a class="headerlink" href="#expected-output" title="Permanent link">&para;</a></h2>
 <p>The following files are expected to be generated:</p>
 <ul>
 <li><code>[out_prefix].weights.tsv.gz</code> : (If <code>--weights</code> is not provided) Calculated weights for each trait.<ul>
-<li>Columns: <code>Trait</code>, <code>Weight</code></li>
+<li>Columns: <code>Trait</code>, <code>Weight</code>, <code>N.Obs</code> (number of matched samples with observed phenotype used to estimate the weight)</li>
 </ul>
 </li>
 <li><code>[out_prefix].match.assigned.tsv.gz</code> : Summary of the best match for each phenotype sample.<ul>
 <li>Columns:<ul>
 <li><code>ID.Pheno</code>: Sample ID in the phenotype file.</li>
-<li><code>MatchStatus</code>: Status of the match (e.g., <code>BEST_MATCH</code>, <code>NO_MATCH</code>, <code>LENIENT_MATCH</code>).</li>
+<li><code>N.Traits</code>: Number of observed traits with non-zero weight used for this sample.</li>
+<li><code>MatchStatus</code>: Status of the match (e.g., <code>BEST_MATCH</code>, <code>NO_MATCH</code>, <code>LENIENT_MATCH</code>, or <code>NO_OBS_TRAITS</code> when no trait is observed).</li>
 <li><code>ID.self</code>: Corresponding sample ID in the PRS file (based on mapping or ID match).</li>
 <li><code>Z.self</code>: Z-score of the match with itself.</li>
 <li><code>COR.self</code>: Weighted correlation with itself.</li>
@@ -1195,7 +1332,8 @@
 </ul>
 </li>
 <li><code>[out_prefix].match.all.tsv.gz</code> : Detailed output including the top 5 matches for each phenotype sample.<ul>
-<li>Columns: <code>ID.Pheno</code>, <code>MatchStatus</code>, <code>ID.self</code>, <code>Z.self</code>, <code>COR.self</code>, <code>Rank.self</code>, followed by <code>ID.1st</code>, <code>Z.1st</code>, <code>COR.1st</code> through <code>ID.5th</code>, <code>Z.5th</code>, <code>COR.5th</code> for the five best-matching PRS samples.</li>
+<li>Columns: <code>ID.Pheno</code>, <code>N.Traits</code>, <code>MatchStatus</code>, <code>ID.self</code>, <code>Z.self</code>, <code>COR.self</code>, <code>Rank.self</code>, followed by <code>ID.1st</code>, <code>Z.1st</code>, <code>COR.1st</code> through <code>ID.5th</code>, <code>Z.5th</code>, <code>COR.5th</code> for the five best-matching PRS samples.</li>
+<li><code>MatchStatus</code> in this file is one of <code>SELF_BEST</code> (the mapped PRS sample ranks first), <code>SELF_LENIENT</code> (it does not rank first but its Z-score exceeds <code>--z-threshold</code>), <code>SINGLE_NEW_BEST</code> (the best match leads the second by more than <code>--z-diff</code>), <code>MULTI_NEW_BEST</code> (a clear gap appears further down the top five), <code>UNCLEAR</code>, <code>NO_SELF</code> (no mapped PRS sample and no clear new best), or <code>NO_OBS_TRAITS</code>. Phenotype samples without a mapped PRS sample (<code>ID.self</code> = <code>NA</code>) receive <code>NO_SELF</code>, or <code>SINGLE_NEW_BEST</code> / <code>MULTI_NEW_BEST</code> when the top matches are clearly separated, or <code>NO_OBS_TRAITS</code>.</li>
 </ul>
 </li>
 </ul>
@@ -1212,29 +1350,46 @@ Detailed instructions of parameters are available. Ones with &quot;[]&quot; are 
 Available Options:
 
 == Input Options ==
-   --prs           [STR: ]             : Input PRS file
-   --pheno         [STR: ]             : Input phenotype matrix
-   --cov           [STR: ]             : Input covariate matrix (optional)
-   --sample-tsv    [STR: ]             : TSV file containing input sample IDs PRS and phenotype files in [PRS_SAMPLE_ID] [PHENO_SAMPLE_ID] format. If they use the same IDs, use only a single column if subsetting samples are needed
-   --trait-tsv     [STR: ]             : TSV file containing input trait IDs PRS and phenotype files in [PRS_TRAIT_ID] [PHENO_TRAIT_ID] format. If they use the same IDs, use only a single column if subsetting traits are needed
-   --weights       [STR: ]             : Input weights file for each phenotype in [PHENO_ID] [WEIGHT] format
-   --prs-format    [STR: regenie]      : Format of the PRS file (default: &#39;regenie&#39;). Options: &#39;regenie&#39;, &#39;tsv-sample-col&#39;, &#39;tsv-sample-row&#39;
-   --pheno-format  [STR: regenie]      : Format of the phenotype file (default: &#39;regenie&#39;). Options: &#39;regenie&#39;, &#39;tensorqtl&#39;, &#39;tsv-sample-col&#39;, &#39;tsv-sample-row&#39;
-   --cov-format    [STR: regenie]      : Format of the covariate file (default: &#39;regenie&#39;). Options: &#39;regenie&#39;, &#39;tsv-sample-col&#39;, &#39;tsv-sample-row&#39;
+   --prs                  [STR: ]             : Input PRS file
+   --pheno                [STR: ]             : Input phenotype matrix
+   --cov                  [STR: ]             : Input covariate matrix (optional)
+   --sample-tsv           [STR: ]             : TSV file containing input sample IDs PRS and phenotype files in [PRS_SAMPLE_ID] [PHENO_SAMPLE_ID] format. If they use the same IDs, use only a single column if subsetting samples are needed
+   --trait-tsv            [STR: ]             : TSV file containing input trait IDs PRS and phenotype files in [PRS_TRAIT_ID] [PHENO_TRAIT_ID] format. If they use the same IDs, use only a single column if subsetting traits are needed
+   --weights              [STR: ]             : Input weights file for each phenotype in [PHENO_ID] [WEIGHT] format
+   --prs-format           [STR: regenie]      : Format of the PRS file (default: &#39;regenie&#39;). Options: &#39;regenie&#39;, &#39;tsv-sample-col&#39;, &#39;tsv-sample-row&#39;
+   --pheno-format         [STR: regenie]      : Format of the phenotype file (default: &#39;regenie&#39;). Options: &#39;regenie&#39;, &#39;tensorqtl&#39;, &#39;tsv-sample-col&#39;, &#39;tsv-sample-row&#39;
+   --cov-format           [STR: regenie]      : Format of the covariate file (default: &#39;regenie&#39;). Options: &#39;regenie&#39;, &#39;tsv-sample-col&#39;, &#39;tsv-sample-row&#39;
+   --cov-names            [STR: ]             : Comma-separated covariates (column names in --cov) to use, as REGENIE&#39;s --covarColList; ranges such as PC{1:10} are expanded. Covariates in --cat-cov-names are always used. Default: all columns
+   --cat-cov-names        [STR: ]             : Comma-separated covariates (column names in --cov) to treat as categorical, as REGENIE&#39;s --catCovarList. Their values may be any strings; each covariate with L levels among the analyzed samples is replaced by L-1 indicator columns (the first level in sorted order is the reference)
+   --max-cat-levels       [INT: 10]           : Maximum number of levels of a categorical covariate, as REGENIE&#39;s --maxCatLevels (default: 10)
+   --missing-str          [STR: NA]           : Comma-separated strings representing missing values in the phenotype and covariate matrices (default: &#39;NA&#39;). The PRS matrix must not contain missing values
 
 == Output options ==
-   --out           [STR: ]             : Output prefix
+   --out                  [STR: ]             : Output prefix
 
 == Analysis options ==
-   --rint          [FLG: OFF]          : Perform rank-based inverse normal transformation after covariate adjustment (default: false)
-   --mahalanobis   [FLG: OFF]          : Use Mahalanobis distance for matching (default: false)
-   --ledoit-wolf   [FLG: OFF]          : Use Ledoit-Wolf shrinkage for covariance estimation when using Mahalanobis distance (default: false)
-   --weight-prs-mh [FLT: 0.50]         : Weight for PRS distance when combining with weighted correlation (default: 0.5)
-   --lambda        [FLT: 0.00]         : Regularization parameter for Mahalanobis distance, between 0 and 1 (default: 0.0)
-   --min-weight    [FLT: 0.00]         : Minimum weight (in r) per trait to set to zero (default: 0.0)
-   --z-threshold   [FLT: 1.96]         : Z-score threshold for lenient matching (default: 1.96)
-   --z-diff        [FLT: 2.00]         : Z-score difference to declare a clear match (default: 2.0)
-   --threads       [INT: 1]            : Number of threads to use (default: 1)
+   --rint                 [FLG: OFF]          : Perform rank-based inverse normal transformation after covariate adjustment (default: false)
+   --mahalanobis          [FLG: OFF]          : Use Mahalanobis distance for matching (default: false)
+   --no-norm              [FLG: OFF]          : Without --mahalanobis, divide the weighted inner product by the total absolute weight of the observed traits instead of by the weighted norms of the two profiles (legacy score; default: false)
+   --exact-norm           [FLG: OFF]          : When phenotypes have missing values, compute each PRS norm over the traits observed for the phenotyped sample instead of over all traits. One extra matrix product without --mahalanobis or with --lambda 1; one pass per missingness pattern otherwise (default: false)
+   --weight-prs-mh        [FLT: 0.50]         : Weight for PRS distance when combining with weighted correlation (default: 0.5)
+   --lambda               [FLT: 0.00]         : Regularization parameter for Mahalanobis distance, between 0 and 1 (default: 0.0)
+   --min-weight           [FLT: 0.00]         : Minimum weight (in r) per trait to set to zero (default: 0.0)
+   --z-threshold          [FLT: 1.96]         : Z-score threshold for lenient matching (default: 1.96)
+   --z-diff               [FLT: 2.00]         : Z-score difference to declare a clear match (default: 2.0)
+   --threads              [INT: 1]            : Number of threads to use (default: 1)
+
+== Imputation options ==
+   --cov-impute-mean      [FLG: OFF]          : Mean-impute missing covariate values instead of dropping samples with any missing covariate (default: false)
+   --missing-as-mean      [FLG: OFF]          : Impute missing phenotype values with the mean of observed values for the trait, then treat them as observed (default: false, missing values are ignored)
+   --missing-as-half-min  [FLG: OFF]          : Impute missing phenotype values with half of the minimum observed value for the trait, the usual convention for measurements below a detection limit, then treat them as observed (default: false, missing values are ignored)
+
+== Auto-lambda options (with --mahalanobis) ==
+   --auto-lambda          [FLG: OFF]          : Choose the shrinkage parameter lambda automatically by maximizing the separation of the mapped self matches (default: false)
+   --auto-lambda-metric   [STR: mean-log-softmax] : Criterion maximized by --auto-lambda (default: &#39;mean-log-softmax&#39;). Options: &#39;mean-log-softmax&#39;, &#39;mean-z&#39;, &#39;mrr&#39;
+   --auto-lambda-min-self [INT: 100]          : Minimum number of phenotyped samples with a mapped PRS sample and observed traits required for tuning; fewer is an error (default: 100)
+   --auto-lambda-min-best [INT: 100]          : Minimum number of mapped samples whose own PRS ranks first at the tuned lambda; fewer is an error, indicating a mismatched sample mapping (default: 100; 0 disables)
+   --space-delim          [FLG: OFF]          : Input tables (phenotype/covariate matrices, pair files, sample/trait/variant lists) are delimited by single spaces instead of tabs (default: tab-delimited)
 
 
 NOTES:
@@ -1293,6 +1448,10 @@ When --help was included in the argument. The program prints the help message bu
     
     
       <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
       
     
   </body>

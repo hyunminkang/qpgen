@@ -606,6 +606,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -782,6 +786,78 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#samples-in-each-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Samples in each test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#degrees-of-freedom" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Degrees of freedom
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rint-statistics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RINT statistics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#loco-adjustment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LOCO adjustment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#redundant-covariates-and-untestable-variants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redundant covariates and untestable variants
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#expected-output" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -903,6 +979,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../region_assoc_twotraits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    region-assoc-twotraits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../match_prs_pheno/" class="md-nav__link">
         
   
@@ -911,6 +1015,34 @@
     
   
     match-prs-pheno
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../match_prs_pheno_methods/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-prs-pheno methods
   
 
     
@@ -1103,6 +1235,78 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#samples-in-each-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Samples in each test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#degrees-of-freedom" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Degrees of freedom
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rint-statistics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RINT statistics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#loco-adjustment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LOCO adjustment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#redundant-covariates-and-untestable-variants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redundant covariates and untestable variants
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#expected-output" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1159,24 +1363,124 @@
 </ul>
 <h2 id="additional-options">Additional Options<a class="headerlink" href="#additional-options" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>--cov</code> : Input covariate matrix in Regenie, TensorQTL, or TSV format. See <a href="../../formats/phenotypes/">Phenotype file formats</a> for more details.</li>
+<li><code>--cov-names</code> : Comma-separated covariates (column names in <code>--cov</code>) to use, as REGENIE's <code>--covarColList</code>. Ranges such as <code>PC{1:10}</code> are expanded. Covariates in <code>--cat-cov-names</code> are always used. Other columns are ignored and not parsed, so they may hold text. Default: all columns. See <a href="../../formats/phenotypes/#categorical-and-selected-covariates">Categorical and selected covariates</a>.</li>
+<li><code>--cat-cov-names</code> : Comma-separated covariates to treat as categorical, as REGENIE's <code>--catCovarList</code>. Their values may be any strings. A covariate with L levels among the analyzed samples is replaced by L-1 indicator columns.</li>
+<li><code>--max-cat-levels</code> : Maximum number of levels of a categorical covariate, as REGENIE's <code>--maxCatLevels</code> (default: 10). More levels stop the run.</li>
+<li><code>--loco</code> : REGENIE step-1 LOCO predictions of a single trait (<code>.loco</code> file). Only valid when one trait is tested. See <a href="#loco-adjustment">LOCO adjustment</a>.</li>
+<li><code>--pred</code> : REGENIE step-1 <code>*_pred.list</code> file for one or more traits, with one <code>[pheno_id] [path_to_loco]</code> line per trait. Every tested trait must be listed. Cannot be combined with <code>--loco</code>.</li>
+<li><code>--space-delim</code> : Read input tables (phenotype/covariate matrices, pair files, sample/trait/variant lists) as delimited by single spaces instead of tabs (default: tab-delimited). See <a href="../../formats/phenotypes/#delimiters">Phenotype file formats</a>.</li>
+<li><code>--cov</code> : Input covariate matrix in Regenie, TensorQTL, or TSV format. See <a href="../../formats/phenotypes/">Phenotype file formats</a> for more details. When provided, <strong>both</strong> the phenotypes and the genotypes are residualized against the covariates (see <a href="#model">Model</a>).</li>
+<li><code>--missing-str</code> : Comma-separated strings marking missing phenotype or covariate values (default: <code>NA</code>). See <a href="#samples-in-each-test">Samples in each test</a>.</li>
+<li><code>--mean-impute-geno</code> : Replace missing genotypes by the mean of the called genotypes instead of excluding the samples from that variant's test (default: false).</li>
 <li><code>--sample</code> : Input file containing sample IDs to be used. Useful when different IDs are used in pgen and pheno files</li>
 <li><code>--pheno-format</code> : Format of the phenotype file (default: 'regenie'). Options: 'regenie', 'tensorqtl', 'tsv-sample-col', 'tsv-sample-row'</li>
-<li><code>--cov-format</code> : Format of the covariate file (default: 'regenie'). Options: 'regenie', 'tensorqtl', 'tsv-sample-col', 'tsv-sample-row'</li>
-<li><code>--skip-rint</code> : Skip tests based on rank-based inverse normal transformation (default: false)</li>
-<li><code>--offset-pheno</code> : The number of index columns (i.e. not containing values) in the phenotype files (default: 1)</li>
-<li><code>--offset-cov</code> : The number of index columns (i.e. not containing values) in the covariate files (default: 1)</li>
+<li><code>--cov-format</code> : Format of the covariate file (default: 'regenie'). Options: 'regenie', 'tsv-sample-col', 'tsv-sample-row'. Use 'tsv-sample-col' when each row is a covariate and each column a sample</li>
+<li><code>--skip-rint</code> : Skip tests based on rank-based inverse normal transformation (default: false). With <code>--cov</code>, the RINT is applied to the covariate-adjusted phenotype, as <code>rect-assoc --rint-after-adj</code> does.</li>
 <li><code>--icol-pivar-idx</code> : 1-based column index for the variant index in the pvar file (default: 9)</li>
-<li><code>--icol-pheno-id</code> : 1-based column index for the phenotype ID in the phenotype file (default: 1)</li>
-<li><code>--icol-cov-id</code> : 1-based column index for the covariate ID in the covariate file (default: 1)</li>
 <li><code>--colname-pheno-sample</code> : When <code>--sample</code> is provided, the column name for the sample IDs in the phenotype file (default: 'pheno')</li>
 <li><code>--colname-geno-sample</code> : When <code>--sample</code> is provided, the column name for the sample IDs in the genotype file (default: 'geno')</li>
 <li><code>--colname-pair-trait</code> : Column name of the trait ID in the pair file (default: 'trait')</li>
 <li><code>--colname-pair-variant</code> : Column name of the variant ID in the pair file (default: 'variant')</li>
 <li><code>--colname-pair-region</code> : Column name of the region string in the pair file (default: 'region')</li>
 </ul>
+<h2 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h2>
+<p>Each (trait, variant) pair is tested by the ordinary least-squares fit
+<code>y ~ 1 + covariates + genotype</code>. Without <code>--cov</code> the model is <code>y ~ 1 + genotype</code>, so the
+phenotype and the genotype are both centered.</p>
+<p>The fit uses Frisch-Waugh-Lovell: the phenotype and the genotype are both residualized against
+the intercept and the covariates, and the slope of the residuals is tested. <code>BETA</code> is therefore
+the partial effect of the variant, and <code>BETA</code>, <code>SE</code>, <code>TSTAT</code> and <code>LOG10P</code> equal those of the full
+OLS fit. Adjusting only the phenotype, as early versions of this command did, leaves genotype
+variance that is collinear with the covariates (e.g. genotype PCs) in the design, which shrinks
+<code>BETA</code> and the test statistic.</p>
+<h3 id="samples-in-each-test">Samples in each test<a class="headerlink" href="#samples-in-each-test" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The samples are those shared by the genotype, phenotype, and covariate files (and <code>--sample</code>,
+  if given). They may appear in any order in each file; they are analyzed in genotype-file order.</li>
+<li>Samples with a missing covariate value (any string listed in <code>--missing-str</code>, default <code>NA</code>) are
+  excluded from all tests.</li>
+<li>Samples with a missing phenotype value are excluded from that trait's tests. The covariates
+  are fitted again on the remaining samples.</li>
+<li>By default, samples with a missing genotype (hard call or dosage) are excluded from that
+  variant's test, and the covariates are fitted again on the remaining samples (complete-case
+  analysis). <code>N</code> is then the number of samples in the regression, and
+  <code>N = N_RR + N_RA + N_AA</code>.</li>
+<li>With <code>--mean-impute-geno</code>, a missing genotype is replaced by the mean of the called genotypes
+  and every sample with an observed phenotype is kept, as in <a href="../rect_assoc/"><code>rect-assoc</code></a>.
+  <code>N</code> is still the number of samples in the regression. It can then exceed
+  <code>N_RR + N_RA + N_AA</code>.</li>
+<li><code>A1FREQ</code>, <code>N_RR</code>/<code>N_RA</code>/<code>N_AA</code> and <code>INFO</code> are computed from the called genotypes of the
+  trait's samples.</li>
+<li>A value that is neither a number nor a missing string stops the run with an error, unless its
+  column is categorical (<code>--cat-cov-names</code>, e.g. sex coded as <code>XX</code>/<code>XY</code>) or not selected by
+  <code>--cov-names</code>. See <a href="../../formats/phenotypes/#categorical-and-selected-covariates">Categorical and selected covariates</a>.</li>
+</ul>
+<h3 id="degrees-of-freedom">Degrees of freedom<a class="headerlink" href="#degrees-of-freedom" title="Permanent link">&para;</a></h3>
+<p><code>SE</code>, <code>TSTAT</code> and <code>LOG10P</code> (and the <code>_RINT</code> columns) use the residual degrees of freedom of the
+full model: <code>df = N - 2 - k</code>, where <code>N</code> is the number of samples in the regression and <code>k</code> is the
+number of linearly independent covariates. <code>k</code> is the numerical rank of the intercept and
+covariates, minus 1. It equals the number of covariates when they are full rank, and it is 0
+without <code>--cov</code>. The value of <code>k</code> is printed in the log.</p>
+<h3 id="rint-statistics">RINT statistics<a class="headerlink" href="#rint-statistics" title="Permanent link">&para;</a></h3>
+<p>The <code>_RINT</code> statistics use the rank-based inverse normal transform of the covariate-adjusted
+phenotype of the trait's samples, tested against the same residualized genotypes. They match
+<a href="../rect_assoc/"><code>rect-assoc</code></a> with <code>--rint-after-adj</code>. The transformed phenotype is no longer
+exactly orthogonal to the covariates, so its residual sum of squares on the intercept and
+covariates replaces <code>y'y</code> in the residual variance. The <code>_RINT</code> statistics are therefore those of
+the OLS fit <code>RINT(adjusted y) ~ 1 + covariates + genotype</code>. For a variant with missing genotypes,
+the transformed phenotype is not recomputed; the samples with a missing genotype are dropped
+from it.</p>
+<h3 id="loco-adjustment">LOCO adjustment<a class="headerlink" href="#loco-adjustment" title="Permanent link">&para;</a></h3>
+<p>With <code>--loco</code> (one trait) or <code>--pred</code> (a <code>*_pred.list</code> for one or more traits), each trait is
+adjusted for the polygenic background estimated by REGENIE step 1, following REGENIE step 2 for
+quantitative traits. The steps are run for each trait on its samples, then again for each
+chromosome of its pairs:</p>
+<ol>
+<li>Residualize the phenotype against the intercept and the covariates.</li>
+<li>Scale the residual to unit SD, with <code>SD = ||r|| / sqrt(N - 1 - k)</code> (REGENIE's <code>scale_Y</code>).</li>
+<li>Subtract the LOCO prediction for the chromosome of the tested variant.</li>
+<li>For <code>BETA</code>, <code>SE</code>, <code>TSTAT</code> and <code>LOG10P</code>, multiply the result back by the SD from step 2, so
+   effects stay in units of the covariate-adjusted phenotype. The <code>_RINT</code> statistics use the RINT
+   of the result of step 3, as REGENIE's <code>--apply-rerint</code> does.</li>
+</ol>
+<p>The raw statistics therefore equal <a href="../region_assoc/"><code>region-assoc</code></a> with <code>--loco</code>/<code>--pred</code>, and
+the <code>_RINT</code> statistics equal <code>region-assoc --rint-after-adj</code> with <code>--loco</code>/<code>--pred</code>. Both are
+OLS fits of the LOCO-adjusted phenotype on the intercept, covariates and genotype.</p>
+<p>Samples absent from a trait's <code>.loco</code> file are excluded from that trait's tests, with a warning.
+A missing value (<code>NA</code>) in a chromosome's row stops the run with an error. Pairs are tested in
+chromosome order, so each chromosome's predictions are read once per trait.</p>
+<p>A <code>.loco</code> file has a header <code>FID_IID &lt;FID&gt;_&lt;IID&gt; ...</code> and one row per chromosome (<code>1</code>-<code>22</code>, and <code>23</code> for X); the format, the chromosome naming and the sample-ID matching are the same as in <a href="../region_assoc/#loco-adjustment"><code>region-assoc</code></a>. For the same chromosome, <code>pair-assoc</code>, <code>rect-assoc</code> and <code>region-assoc</code> give identical LOCO-adjusted statistics.</p>
+<div class="highlight"><pre><span></span><code>qpgentools<span class="w"> </span>pair-assoc<span class="w"> </span>--pgen-list<span class="w"> </span><span class="o">[</span>list<span class="o">]</span><span class="w"> </span>--pheno<span class="w"> </span><span class="o">[</span>pheno<span class="o">]</span><span class="w"> </span>--cov<span class="w"> </span><span class="o">[</span>cov<span class="o">]</span><span class="w"> </span>--pairs<span class="w"> </span><span class="o">[</span>pairs<span class="o">]</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--pred<span class="w"> </span><span class="o">[</span>regenie_step1<span class="o">]</span>_pred.list<span class="w"> </span>--out<span class="w"> </span><span class="o">[</span>out<span class="o">]</span>
+</code></pre></div>
+<h3 id="redundant-covariates-and-untestable-variants">Redundant covariates and untestable variants<a class="headerlink" href="#redundant-covariates-and-untestable-variants" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A variant whose genotype is (numerically) a linear combination of the covariates cannot be
+  tested. This is detected when its residual variance is below <code>1e-8</code> of its total variance, e.g.
+  when the variant itself is a covariate. Its <code>BETA</code>, <code>SE</code>, <code>TSTAT</code>, and <code>LOG10P</code> (and <code>_RINT</code>) are
+  reported as NaN, and the number of such tests is reported at the end of the run.</li>
+<li>A covariate that is constant in the analyzed samples (e.g. sex when <code>--sample</code> keeps one sex) is
+  redundant, and so is one that is a linear combination of other covariates. The adjustment uses
+  the numerical rank of the intercept and covariates, so a redundant covariate is adjusted for
+  once and costs no degree of freedom. The numerical rank is computed on the intercept and covariates scaled to unit norm, counting the pivots of a column-pivoted QR above <code>1e-7</code> times the largest one, as R's <code>lm()</code> does. A covariate that is <em>nearly</em> a linear combination of others is therefore treated as redundant too. The command prints a warning when it
+  detects redundant covariates; dropping them is still recommended.</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">Changes from earlier versions</p>
+<ul>
+<li>Without <code>--cov</code>, earlier versions neither centered the phenotype nor centered dosages. When
+  the phenotype mean was far from zero, <code>SE</code> was inflated: about 100-fold for a phenotype
+  with mean 50. With dosages, <code>BETA</code> was also wrong.</li>
+<li>Earlier versions read <code>NA</code> as <code>0</code>. They mean-imputed missing genotypes with <code>--cov</code> and
+  dropped them without it. They also failed when the genotype-file sample order was not
+  lexicographic.</li>
+<li>Earlier versions used <code>df = n - 2</code> with <code>--cov</code>, ignoring the covariates. Their <code>SE</code> was too
+  small by a factor of <code>sqrt((n - 2 - k) / (n - 2))</code>.</li>
+<li>The first header field is <code>TRAIT</code>; earlier versions wrote <code>#TRAIT</code>.</li>
+</ul>
+</div>
 <h2 id="expected-output">Expected Output<a class="headerlink" href="#expected-output" title="Permanent link">&para;</a></h2>
-<p>The output TSV file contains the following columns, largely resembling the Regenie output format:</p>
+<p>The output TSV file has a header line followed by one line per tested pair. Its columns largely follow the Regenie output format:</p>
 <ul>
 <li><code>TRAIT</code> : Trait name</li>
 <li><code>CHROM</code> : Chromosome of the variant tested</li>
@@ -1184,13 +1488,13 @@
 <li><code>ID</code> : Variant ID in <code>[CHROM]:[GENPOS]:[REF]:[ALT]</code> format</li>
 <li><code>ALLELE0</code> : Reference allele</li>
 <li><code>ALLELE1</code> : Alternative allele</li>
-<li><code>A1FREQ</code>: Allele frequency of alternate allele</li>
-<li><code>N</code>: Sample size</li>
+<li><code>A1FREQ</code>: Allele frequency of the alternate allele among the called genotypes</li>
+<li><code>N</code>: Number of samples in the regression (see <a href="#samples-in-each-test">Samples in each test</a>)</li>
 <li><code>N_RR</code>: Number of RR genotypes</li>
 <li><code>N_RA</code>: Number of RA genotypes</li>
 <li><code>N_AA</code>: Number of AA genotypes</li>
 <li><code>INFO</code>: Variant quality score (typically imputation quality)</li>
-<li><code>BETA</code>: Effect size for raw phenotype association</li>
+<li><code>BETA</code>: Effect size for raw phenotype association (partial effect adjusted for the covariates when <code>--cov</code> is given)</li>
 <li><code>SE</code>: Standard error for raw phenotype association</li>
 <li><code>TSTAT</code>: Test statistic for raw phenotype association</li>
 <li><code>LOG10P</code>: Log10 p-value for raw phenotype association</li>
@@ -1222,6 +1526,12 @@ Available Options:
    --cov                  [STR: ]             : Input covariate matrix (optional)
    --pheno-format         [STR: regenie]      : Format of the phenotype file (default: &#39;regenie&#39;). Options: &#39;regenie&#39;, &#39;tensorqtl&#39;, &#39;tsv-sample-col&#39;, &#39;tsv-sample-row&#39;
    --cov-format           [STR: regenie]      : Format of the covariate file (default: &#39;regenie&#39;). Options: &#39;regenie&#39;, &#39;tsv-sample-col&#39;, &#39;tsv-sample-row&#39;
+   --cov-names            [STR: ]             : Comma-separated covariates (column names in --cov) to use, as REGENIE&#39;s --covarColList; ranges such as PC{1:10} are expanded. Covariates in --cat-cov-names are always used. Default: all columns
+   --cat-cov-names        [STR: ]             : Comma-separated covariates (column names in --cov) to treat as categorical, as REGENIE&#39;s --catCovarList. Their values may be any strings; each covariate with L levels among the analyzed samples is replaced by L-1 indicator columns (the first level in sorted order is the reference)
+   --max-cat-levels       [INT: 10]           : Maximum number of levels of a categorical covariate, as REGENIE&#39;s --maxCatLevels (default: 10)
+   --loco                 [STR: ]             : REGENIE step-1 LOCO predictions of a single trait (.loco file). For each chromosome, the covariate-adjusted phenotype is scaled to unit SD, that chromosome&#39;s prediction is subtracted, and the result is rescaled to the original SD for BETA/SE (the _RINT statistics use the RINT of the unscaled result, as REGENIE --apply-rerint)
+   --pred                 [STR: ]             : REGENIE step-1 *_pred.list file for one or more traits: one &#39;[pheno_id] [path_to_loco]&#39; line per trait (relative paths are resolved against the list&#39;s directory). Each tested trait must be listed. Same LOCO adjustment as --loco
+   --missing-str          [STR: NA]           : Comma-separated strings marking missing phenotype/covariate values (default: &#39;NA&#39;). Samples with a missing phenotype are excluded from that trait&#39;s tests; samples with a missing covariate are excluded from all tests
 
 == Output options ==
    --out                  [STR: ]             : Output prefix
@@ -1229,17 +1539,15 @@ Available Options:
 == Auxiliary options ==
    --jump-thres-bp        [INT: 1000000]      : Jump threshold in base pairs for the variant index (default: 1000000)
    --max-chunk-vars       [INT: 1000]         : Maximum number of variants to store at once in memory (default: 1000)
-   --offset-pheno         [INT: 1]            : The number of index columns (i.e. not containing values) in the phenotype files (default: 1)
-   --offset-cov           [INT: 1]            : The number of index columns (i.e. not containing values) in the covariate columns (default: 1)
    --icol-pivar-idx       [INT: 9]            : 1-based column index for the variant ID in the pvar file (default: 9)
-   --icol-pheno-id        [INT: 1]            : 1-based column index for the phenotype ID in the phenotype file (default: 1)
-   --icol-cov-id          [INT: 1]            : 1-based column index for the covariate ID in the phenotype file (default: 1)
    --colname-pheno-sample [STR: pheno]        : When --sample is provided, the column name for the sample IDs in the phenotype file (default: &#39;pheno&#39;)
    --colname-geno-sample  [STR: geno]         : When --sample is provided, the column name for the sample IDs in the phenotype file (default: &#39;geno&#39;)
    --colname-pair-trait   [STR: trait]        : Column name of the trait ID in the pait file
    --colname-pair-variant [STR: variant]      : Column name of the variant ID in the pair file
    --colname-pair-region  [STR: region]       : Column name of the region string in the pair file
    --skip-rint            [FLG: OFF]          : Skip tests based on rank-based inverse normal transformation (default: false)
+   --mean-impute-geno     [FLG: OFF]          : Replace missing genotypes by the mean of the called genotypes and keep every sample with an observed phenotype (as rect-assoc does). By default, samples with a missing genotype are excluded from that variant&#39;s test
+   --space-delim          [FLG: OFF]          : Input tables (phenotype/covariate matrices, pair files, sample/trait/variant lists) are delimited by single spaces instead of tabs (default: tab-delimited)
 
 
 NOTES:
@@ -1298,6 +1606,10 @@ When --help was included in the argument. The program prints the help message bu
     
     
       <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
       
     
   </body>

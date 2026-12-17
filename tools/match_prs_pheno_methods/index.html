@@ -1,0 +1,1833 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://hyunminkang.github.io/qpgen/tools/match_prs_pheno_methods/">
+      
+      
+        <link rel="prev" href="../match_prs_pheno/">
+      
+      
+        <link rel="next" href="../match_plp_geno/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>match-prs-pheno methods - qpgen</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#match-prs-pheno-methods" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="qpgen" class="md-header__button md-logo" aria-label="qpgen" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            qpgen
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              match-prs-pheno methods
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0-5 5 5 5 0 0 0 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1M8 13h8v-2H8zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 5-5 5 5 0 0 0-5-5"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17 7H7a5 5 0 0 0-5 5 5 5 0 0 0 5 5h10a5 5 0 0 0 5-5 5 5 0 0 0-5-5m0 8a3 3 0 0 1-3-3 3 3 0 0 1 3-3 3 3 0 0 1 3 3 3 3 0 0 1-3 3"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17 7H7a5 5 0 0 0-5 5 5 5 0 0 0 5 5h10a5 5 0 0 0 5-5 5 5 0 0 0-5-5M7 15a3 3 0 0 1-3-3 3 3 0 0 1 3-3 3 3 0 0 1 3 3 3 3 0 0 1-3 3"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/hyunminkang/qpgen" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    hyunminkang/qpgen
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quickstart
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../install/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Install
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../formats/genotypes/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Formats
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Tools
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="qpgen" class="md-nav__button md-logo" aria-label="qpgen" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    qpgen
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/hyunminkang/qpgen" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    hyunminkang/qpgen
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Formats
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../formats/genotypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Genotypes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../formats/phenotypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phenotypes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pair_assoc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pair-assoc
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pair_prs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pair-prs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rect_assoc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    rect-assoc
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../region_assoc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    region-assoc
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../region_assoc_twotraits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    region-assoc-twotraits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../match_prs_pheno/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-prs-pheno
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-prs-pheno methods
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-prs-pheno methods
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-framework" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Framework
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Framework">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The problem
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pipeline
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-scores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Scores
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Scores">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-without-mahalanobis-weighted-cosine-similarity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 Without --mahalanobis: weighted cosine similarity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-with-mahalanobis-whitened-cosine-similarity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 With --mahalanobis: whitened cosine similarity
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-from-scores-to-match-calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. From scores to match calls
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. From scores to match calls">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#z-scores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Z-scores
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ranks-and-the-two-output-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ranks and the two output files
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-automatic-shrinkage-auto-lambda" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Automatic shrinkage: --auto-lambda
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Missing values
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Missing values">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-default-missing-phenotypes-are-ignored" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 Default: missing phenotypes are ignored
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-missing-as-mean-and-missing-as-half-min" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 --missing-as-mean and --missing-as-half-min
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-missing-covariates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 Missing covariates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#54-choosing-an-option" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.4 Choosing an option
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-practical-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Practical notes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../match_plp_geno/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-plp-geno
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../join_plp_geno/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    join-plp-geno
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../geno2tsv/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    geno2tsv
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pgen2tsv/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pgen2tsv
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-framework" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Framework
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Framework">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The problem
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pipeline
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-scores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Scores
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Scores">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-without-mahalanobis-weighted-cosine-similarity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 Without --mahalanobis: weighted cosine similarity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-with-mahalanobis-whitened-cosine-similarity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 With --mahalanobis: whitened cosine similarity
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-from-scores-to-match-calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. From scores to match calls
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. From scores to match calls">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#z-scores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Z-scores
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ranks-and-the-two-output-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ranks and the two output files
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-automatic-shrinkage-auto-lambda" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Automatic shrinkage: --auto-lambda
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Missing values
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Missing values">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-default-missing-phenotypes-are-ignored" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 Default: missing phenotypes are ignored
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-missing-as-mean-and-missing-as-half-min" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 --missing-as-mean and --missing-as-half-min
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-missing-covariates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 Missing covariates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#54-choosing-an-option" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.4 Choosing an option
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-practical-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Practical notes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="match-prs-pheno-methods">match-prs-pheno: methods<a class="headerlink" href="#match-prs-pheno-methods" title="Permanent link">&para;</a></h1>
+<p>This page describes how <code>qpgentools match-prs-pheno</code> works, from the input matrices to the match statuses in the output. It complements the <a href="../match_prs_pheno/">option reference</a>, which lists every parameter and the output columns. Section 1 gives the overall framework, section 2 the score with and without <code>--mahalanobis</code>, section 3 how the Z-scores turn into match calls, section 4 the automatic choice of the shrinkage parameter, and section 5 the treatment of missing values.</p>
+<h2 id="1-framework">1. Framework<a class="headerlink" href="#1-framework" title="Permanent link">&para;</a></h2>
+<h3 id="the-problem">The problem<a class="headerlink" href="#the-problem" title="Permanent link">&para;</a></h3>
+<p>Two matrices describe the same set of people. The PRS matrix holds, for every genotyped sample, a polygenic score for each of <span class="arithmatex">\(p\)</span> traits. The phenotype matrix holds, for every phenotyped sample, the measured value of the same traits. If the sample identifiers are correct, the phenotype profile of a person should resemble their own PRS profile more than anyone else's, because each PRS predicts its trait with some correlation. The tool exploits this: for every phenotyped sample it scores every PRS sample as a candidate, ranks the candidates, and reports whether the sample's own PRS wins, how confidently, and who wins otherwise. It therefore detects sample swaps, mislabelled identifiers and contaminated samples, and can propose the correct assignment when the labelled one is wrong.</p>
+<p>Because each individual trait is only weakly predicted by its PRS, no single trait can identify a person. The evidence is aggregated over many traits, weighted by how well each PRS predicts its phenotype, so that the aggregate score separates the true match from thousands of alternatives.</p>
+<h3 id="notation">Notation<a class="headerlink" href="#notation" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>symbol</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="arithmatex">\(X\)</span></td>
+<td>PRS matrix after standardization, <span class="arithmatex">\(n_x \times p\)</span>; row <span class="arithmatex">\(x_j\)</span> is PRS sample <span class="arithmatex">\(j\)</span></td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(Y\)</span></td>
+<td>phenotype matrix after processing, <span class="arithmatex">\(n_y \times p\)</span>; row <span class="arithmatex">\(y_i\)</span> is phenotyped sample <span class="arithmatex">\(i\)</span></td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(O_i\)</span></td>
+<td>set of traits observed (not missing) for phenotyped sample <span class="arithmatex">\(i\)</span></td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(w_k\)</span></td>
+<td>weight of trait <span class="arithmatex">\(k\)</span>, a non-negative estimate of how well the PRS predicts the phenotype</td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(W\)</span></td>
+<td><span class="arithmatex">\(\mathrm{diag}(w_1,\dots,w_p)\)</span></td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(\mathcal{P}\)</span></td>
+<td>set of mapped pairs <span class="arithmatex">\((j,i)\)</span>: PRS sample <span class="arithmatex">\(j\)</span> and phenotyped sample <span class="arithmatex">\(i\)</span> are labelled as the same person</td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(S(j,i)\)</span></td>
+<td>raw similarity between PRS sample <span class="arithmatex">\(j\)</span> and phenotyped sample <span class="arithmatex">\(i\)</span></td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(Z(j,i)\)</span></td>
+<td>standardized similarity, see section 3</td>
+</tr>
+</tbody>
+</table>
+<h3 id="pipeline">Pipeline<a class="headerlink" href="#pipeline" title="Permanent link">&para;</a></h3>
+<p>The command runs the following steps in this order.</p>
+<ol>
+<li><strong>Load</strong> the PRS, phenotype and optional covariate matrices. Cells matching one of the <code>--missing-str</code> strings (default <code>NA</code>) are flagged missing. The PRS matrix must be complete.</li>
+<li><strong>Match traits</strong> between the two matrices by identical names, or by the explicit <code>--trait-tsv</code> mapping. Only shared traits are kept, in the same order in both matrices.</li>
+<li><strong>Impute missing phenotypes</strong> if <code>--missing-as-mean</code> or <code>--missing-as-half-min</code> is set; see section 5. By default nothing is imputed.</li>
+<li><strong>Adjust for covariates</strong> if <code>--cov</code> is given: the phenotype and covariate matrices are restricted to shared samples, samples with a missing covariate are dropped (or mean-imputed with <code>--cov-impute-mean</code>), and each trait is replaced by its residual from a linear regression on an intercept and the covariates.</li>
+<li><strong>Rank-based inverse normal transformation</strong> (RINT) of each trait if <code>--rint</code> is set: observed values are replaced by <span class="arithmatex">\(\Phi^{-1}\big((r - 3/8)/(n + 1/4)\big)\)</span> (Blom offsets, as in REGENIE), where <span class="arithmatex">\(r\)</span> is the average rank among the <span class="arithmatex">\(n\)</span> observed values of that trait.</li>
+<li><strong>Map samples.</strong> The mapped pairs <span class="arithmatex">\(\mathcal{P}\)</span> are read from <code>--sample-tsv</code>, or formed from identical sample identifiers. Pairs are used to estimate the trait weights and to evaluate each phenotyped sample's own PRS. Phenotyped samples without a pair are still scored against all PRS samples but have no "self".</li>
+<li><strong>Standardize</strong> every trait of both matrices to mean zero and unit variance across samples (variance with <span class="arithmatex">\(n-1\)</span>). Missing phenotype cells are set to exactly zero after standardization so that they contribute nothing to any sum below.</li>
+<li><strong>Estimate trait weights</strong>, unless supplied by <code>--weights</code>:
+   $$ w_k = \frac{1}{|\mathcal{P}<em _j_i_in_mathcal_P="(j,i)\in\mathcal{P">k|}\sum</em><em jk="jk">k} x</em>, $$
+   where }\,y_{ik<span class="arithmatex">\(\mathcal{P}_k\)</span> is the subset of mapped pairs in which trait <span class="arithmatex">\(k\)</span> is observed for the phenotyped sample. Since both matrices are standardized, <span class="arithmatex">\(w_k\)</span> is essentially the correlation between the PRS and the phenotype for trait <span class="arithmatex">\(k\)</span> among mapped samples. Weights below <code>--min-weight</code> (default 0, which also removes negative weights) are set to zero. The weights and the number of pairs behind each are written to <code>[out].weights.tsv.gz</code>. A trait with zero weight plays no further role.</li>
+<li><strong>Score</strong> every (PRS sample, phenotyped sample) pair, giving the <span class="arithmatex">\(n_x \times n_y\)</span> matrix <span class="arithmatex">\(S\)</span>; see section 2.</li>
+<li><strong>Standardize scores</strong> within each phenotyped sample to Z-scores, rank the candidates, and write the match calls; see section 3.</li>
+</ol>
+<p>Step 8 uses the labelled pairs as if they were correct. A modest fraction of wrong labels merely adds noise to the weights, so the method is robust to the sample swaps it is meant to detect, but the mapping must be mostly right. If it is mostly wrong, the weights are meaningless, and <code>--auto-lambda</code> will stop with an error (section 4).</p>
+<h2 id="2-scores">2. Scores<a class="headerlink" href="#2-scores" title="Permanent link">&para;</a></h2>
+<p>Both scoring modes compute a weighted similarity between a PRS profile <span class="arithmatex">\(x_j\)</span> and a phenotype profile <span class="arithmatex">\(y_i\)</span> over the traits observed for <span class="arithmatex">\(i\)</span>. They differ in whether traits are treated as independent.</p>
+<h3 id="21-without-mahalanobis-weighted-cosine-similarity">2.1 Without <code>--mahalanobis</code>: weighted cosine similarity<a class="headerlink" href="#21-without-mahalanobis-weighted-cosine-similarity" title="Permanent link">&para;</a></h3>
+<div class="arithmatex">\[ S(j,i) = \frac{\sum_{k\in O_i} w_k\, x_{jk}\, y_{ik}}{\sqrt{\sum_{k} w_k\, x_{jk}^2}\;\sqrt{\sum_{k\in O_i} w_k\, y_{ik}^2}}. \]</div>
+<p>Each trait contributes the product of the candidate's standardized PRS and the sample's standardized phenotype, weighted by how predictive the trait is. The two square roots are the weighted norms of the two profiles, so <span class="arithmatex">\(S\)</span> is the cosine of the angle between them in a space where each trait axis is scaled by <span class="arithmatex">\(\sqrt{w_k}\)</span>, and it lies between minus one and one. The phenotype norm is constant within a phenotyped sample and cancels in the Z-scores of section 3; it only affects <code>COR</code>. The PRS norm differs between candidates and does affect the ranking: it prevents a candidate whose PRS profile is large in every trait, as happens with population structure, from scoring highly against everyone merely because of its magnitude.</p>
+<p>By default the PRS norm runs over all traits. With missing phenotypes and <code>--exact-norm</code> it runs over the traits observed for sample <span class="arithmatex">\(i\)</span>, which costs one additional matrix product of the same size as the numerator.</p>
+<p><strong>Legacy score (<code>--no-norm</code>).</strong> Earlier versions used the weighted inner product divided by the total absolute weight of the observed traits, <span class="arithmatex">\(\sum_k w_k x_{jk} y_{ik} / \sum_{k\in O_i} |w_k|\)</span>. It has the same numerator, so the two differ only by the candidate norm in the denominator. Because that denominator is constant across candidates, the legacy score ranks candidates by the raw inner product and favours candidates with large PRS profiles. <code>--no-norm</code> restores it when earlier results must be reproduced.</p>
+<p>This score assumes the traits carry independent evidence. When traits are correlated, as with related phenotypes such as height and weight, or through shared population structure in the PRS, a cluster of correlated traits is counted several times over.</p>
+<h3 id="22-with-mahalanobis-whitened-cosine-similarity">2.2 With <code>--mahalanobis</code>: whitened cosine similarity<a class="headerlink" href="#22-with-mahalanobis-whitened-cosine-similarity" title="Permanent link">&para;</a></h3>
+<p>The Mahalanobis mode replaces the trait-wise product by a quadratic form that accounts for correlation between traits.</p>
+<p><strong>Covariance.</strong> Two <span class="arithmatex">\(p\times p\)</span> covariance matrices are estimated from the standardized matrices, <span class="arithmatex">\(\Sigma_x = X^\top X/n_x\)</span> and <span class="arithmatex">\(\Sigma_y = Y^\top Y/n_y\)</span>, and blended:</p>
+<div class="arithmatex">\[ \Sigma = \omega\,\Sigma_x + (1-\omega)\,\Sigma_y + 10^{-8} I, \]</div>
+<p>with <span class="arithmatex">\(\omega\)</span> given by <code>--weight-prs-mh</code> (default 0.5). Because both matrices are standardized, the diagonal of <span class="arithmatex">\(\Sigma\)</span> is one and its trace over <span class="arithmatex">\(p\)</span> is one, so the identity is the natural shrinkage target.</p>
+<p><strong>Shrinkage.</strong> The covariance is shrunk toward the identity with <span class="arithmatex">\(\lambda\)</span> from <code>--lambda</code>, or chosen automatically by <code>--auto-lambda</code>:</p>
+<div class="arithmatex">\[ \Sigma_\lambda = (1-\lambda)\,\Sigma + \lambda\, I, \qquad 0 \le \lambda \le 1. \]</div>
+<p>Shrinkage is essential in practice. With hundreds of traits, many eigenvalues of <span class="arithmatex">\(\Sigma\)</span> are far below one, and inverting an unshrunk <span class="arithmatex">\(\Sigma\)</span> amplifies those noisy directions. On real data, intermediate values (roughly 0.3 to 0.6) perform far better than either <span class="arithmatex">\(\lambda = 0\)</span> (no shrinkage) or <span class="arithmatex">\(\lambda = 1\)</span> (traits treated as uncorrelated).</p>
+<p><strong>Metric.</strong> The weighted precision matrix is</p>
+<div class="arithmatex">\[ M = W^{1/2}\,\Sigma_\lambda^{-1}\,W^{1/2}, \]</div>
+<p>so that trait <span class="arithmatex">\(k\)</span> enters with weight <span class="arithmatex">\(\sqrt{w_k}\)</span> on each side of the quadratic form. Trait weights must be non-negative, which <code>--min-weight</code> at its default guarantees.</p>
+<p><strong>Score.</strong> For phenotyped sample <span class="arithmatex">\(i\)</span> with observed traits <span class="arithmatex">\(O_i\)</span>, let <span class="arithmatex">\(M_{O_i}\)</span> denote the sub-matrix of <span class="arithmatex">\(M\)</span> restricted to rows and columns in <span class="arithmatex">\(O_i\)</span>. Then</p>
+<div class="arithmatex">\[ S(j,i) = \frac{x_{j,O_i}^\top\, M_{O_i}\, y_{i,O_i}}{\lVert x_j\rVert_M\;\lVert y_{i,O_i}\rVert_{M_{O_i}}}, \qquad \lVert v\rVert_A = \sqrt{v^\top A\, v}. \]</div>
+<p>The numerator is a whitened inner product over the observed traits. The two norms turn it into a cosine similarity in the whitened space: a candidate whose PRS profile is large in every direction, as happens with population structure, is not favoured merely for its magnitude. The phenotype norm is constant within a phenotyped sample and cancels in the Z-scores, so it only affects <code>COR</code>. The PRS norm varies across candidates and does affect the ranking.</p>
+<p>By default the PRS norm <span class="arithmatex">\(\lVert x_j\rVert_M\)</span> is computed over all traits, once per candidate. With <code>--exact-norm</code> it is computed over the observed traits of each phenotyped sample, <span class="arithmatex">\(\lVert x_{j,O_i}\rVert_{M_{O_i}}\)</span>. When <span class="arithmatex">\(M\)</span> is diagonal (<span class="arithmatex">\(\lambda = 1\)</span>) that is a single matrix product; otherwise it requires a separate pass for every distinct missingness pattern. The two norms coincide when there are no missing values.</p>
+<p><strong>Special cases.</strong> With <span class="arithmatex">\(\lambda = 1\)</span>, <span class="arithmatex">\(\Sigma_\lambda = I\)</span> and <span class="arithmatex">\(M = W\)</span>, so the score is exactly the weighted cosine similarity of section 2.1: <code>--mahalanobis --lambda 1</code> and the default independence mode produce identical output, the former by a slower route through a <span class="arithmatex">\(p \times p\)</span> inversion. With <span class="arithmatex">\(\lambda = 0\)</span>, the score is the cosine similarity after full whitening by the blended covariance.</p>
+<p><strong>Cost.</strong> The covariance inversion is <span class="arithmatex">\(O(p^3)\)</span> and the scoring is one <span class="arithmatex">\(n_x \times p \times n_y\)</span> product, the same as the independence mode. Memory is dominated by the <span class="arithmatex">\(n_x\times n_y\)</span> score matrix in both modes.</p>
+<h2 id="3-from-scores-to-match-calls">3. From scores to match calls<a class="headerlink" href="#3-from-scores-to-match-calls" title="Permanent link">&para;</a></h2>
+<h3 id="z-scores">Z-scores<a class="headerlink" href="#z-scores" title="Permanent link">&para;</a></h3>
+<p>Within each phenotyped sample <span class="arithmatex">\(i\)</span>, the scores against all <span class="arithmatex">\(n_x\)</span> candidates are standardized:</p>
+<div class="arithmatex">\[ Z(j,i) = \frac{S(j,i) - \bar S_{\cdot i}}{\mathrm{sd}_j\, S(j,i)}. \]</div>
+<p><span class="arithmatex">\(Z(j,i)\)</span> measures how far candidate <span class="arithmatex">\(j\)</span> stands out from the crowd of all PRS samples for this phenotyped sample, in standard deviations. Because the standardization is per phenotyped sample, quantities that are constant across candidates (the denominators in section 2) have no influence on <span class="arithmatex">\(Z\)</span>, and Z-scores are comparable across phenotyped samples with different numbers of observed traits.</p>
+<h3 id="ranks-and-the-two-output-files">Ranks and the two output files<a class="headerlink" href="#ranks-and-the-two-output-files" title="Permanent link">&para;</a></h3>
+<p>For a mapped phenotyped sample, <code>Rank.self</code> is one plus the number of candidates with a strictly larger Z-score than its own PRS sample, and <code>Z.self</code> and <code>COR.self</code> are the corresponding values. The five candidates with the largest Z-scores are reported with their Z and COR.</p>
+<p><code>[out].match.assigned.tsv.gz</code> contains one row per mapped phenotyped sample and answers "does the labelled PRS sample look right?":</p>
+<table>
+<thead>
+<tr>
+<th>MatchStatus</th>
+<th>condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BEST_MATCH</code></td>
+<td>the labelled PRS ranks first</td>
+</tr>
+<tr>
+<td><code>LENIENT_MATCH</code></td>
+<td>it does not rank first, but <span class="arithmatex">\(Z_\text{self} \ge\)</span> <code>--z-threshold</code> (default 1.96)</td>
+</tr>
+<tr>
+<td><code>NO_MATCH</code></td>
+<td><span class="arithmatex">\(Z_\text{self} &lt;\)</span> <code>--z-threshold</code></td>
+</tr>
+<tr>
+<td><code>NO_OBS_TRAITS</code></td>
+<td>the sample has no observed trait with non-zero weight</td>
+</tr>
+</tbody>
+</table>
+<p><code>[out].match.all.tsv.gz</code> contains one row per phenotyped sample, mapped or not, and answers "who is the best match, and is it clear?". With <span class="arithmatex">\(Z_{(1)} \ge Z_{(2)} \ge \dots\)</span> the top five Z-scores and <span class="arithmatex">\(\delta\)</span> = <code>--z-diff</code> (default 2.0), the status is determined in this order:</p>
+<table>
+<thead>
+<tr>
+<th>MatchStatus</th>
+<th>condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELF_BEST</code></td>
+<td>mapped, and the labelled PRS ranks first</td>
+</tr>
+<tr>
+<td><code>SINGLE_NEW_BEST</code></td>
+<td><span class="arithmatex">\(Z_{(1)} &gt; Z_{(2)} + \delta\)</span>: one candidate clearly leads</td>
+</tr>
+<tr>
+<td><code>MULTI_NEW_BEST</code></td>
+<td><span class="arithmatex">\(Z_{(k)} &gt; Z_{(k+1)} + \delta\)</span> for some <span class="arithmatex">\(k\)</span> in 2 to 4: a clear gap separates a small group of leading candidates from the rest, as with a contaminated or pooled sample</td>
+</tr>
+<tr>
+<td><code>SELF_LENIENT</code></td>
+<td>mapped, none of the above, and <span class="arithmatex">\(Z_\text{self} &gt;\)</span> <code>--z-threshold</code></td>
+</tr>
+<tr>
+<td><code>UNCLEAR</code></td>
+<td>mapped, none of the above</td>
+</tr>
+<tr>
+<td><code>NO_SELF</code></td>
+<td>not mapped, and no clear leading candidate</td>
+</tr>
+<tr>
+<td><code>NO_OBS_TRAITS</code></td>
+<td>no observed trait with non-zero weight</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-automatic-shrinkage-auto-lambda">4. Automatic shrinkage: <code>--auto-lambda</code><a class="headerlink" href="#4-automatic-shrinkage-auto-lambda" title="Permanent link">&para;</a></h2>
+<p>The shrinkage parameter matters more than any other setting in Mahalanobis mode, and its best value depends on the number of traits, the sample sizes and the correlation structure. <code>--auto-lambda</code> chooses it from the data using the mapped pairs as labels.</p>
+<p><strong>Tuning set.</strong> The phenotyped samples that have a mapped PRS sample and at least one observed trait with non-zero weight. Their number must be at least <code>--auto-lambda-min-self</code> (default 100); otherwise the criterion below would be too noisy and the command stops.</p>
+<p><strong>Criterion.</strong> For a candidate <span class="arithmatex">\(\lambda\)</span>, the tuning set is scored against all PRS samples exactly as in section 2 and standardized as in section 3. Writing <span class="arithmatex">\(Z_\text{self}(i)\)</span> for the Z-score of the labelled PRS of tuning sample <span class="arithmatex">\(i\)</span>, and <span class="arithmatex">\(Z(j,i)\)</span> for all candidates, <code>--auto-lambda-metric</code> selects one of:</p>
+<table>
+<thead>
+<tr>
+<th>metric</th>
+<th>definition</th>
+<th>character</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mean-log-softmax</code> (default)</td>
+<td><span class="arithmatex">\(\frac{1}{m}\sum_i \Big[ Z_\text{self}(i) - \log \sum_j e^{Z(j,i)} \Big]\)</span></td>
+<td>the mean log-probability of picking the labelled PRS under a softmax over all candidates. Smooth in <span class="arithmatex">\(\lambda\)</span>; saturates for easy samples, so borderline samples drive the optimum; bounded, so mislabelled pairs cannot dominate</td>
+</tr>
+<tr>
+<td><code>mean-z</code></td>
+<td><span class="arithmatex">\(\frac{1}{m}\sum_i Z_\text{self}(i)\)</span></td>
+<td>smooth, but linear in <span class="arithmatex">\(Z\)</span>, hence dominated by the easiest samples and more sensitive to mislabelled pairs</td>
+</tr>
+<tr>
+<td><code>mrr</code></td>
+<td><span class="arithmatex">\(\frac{1}{m}\sum_i 1/\mathrm{rank}_\text{self}(i)\)</span></td>
+<td>the outcome itself, robust, but piecewise constant in <span class="arithmatex">\(\lambda\)</span>, so the search may stall on a flat step</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Search.</strong> The criterion is maximized over <span class="arithmatex">\(\lambda \in [0,1]\)</span> by golden-section search to a tolerance of 0.01, which takes 12 evaluations. Each evaluation costs one covariance inversion and one scoring pass over the tuning set, so the whole procedure costs roughly ten times a single run of the tuning set, with the phenotype norms omitted since they cancel in <span class="arithmatex">\(Z\)</span>. A final pass at the chosen <span class="arithmatex">\(\lambda\)</span> reports how many tuning samples rank their own PRS first.</p>
+<p><strong>Guard against mismatched labels.</strong> If fewer than <code>--auto-lambda-min-best</code> (default 100) tuning samples rank their own PRS first at the chosen <span class="arithmatex">\(\lambda\)</span>, the command stops. Such a result almost always means the sample mapping is wrong, for example because identifiers do not correspond, and in that case the trait weights estimated from the same mapping are wrong as well. Setting the threshold to 0 disables the check.</p>
+<p><code>--auto-lambda</code> requires <code>--lambda</code> at its default of 0, and is only meaningful with <code>--mahalanobis</code>.</p>
+<h2 id="5-missing-values">5. Missing values<a class="headerlink" href="#5-missing-values" title="Permanent link">&para;</a></h2>
+<p>Missing values are recognized by the strings in <code>--missing-str</code> (default <code>NA</code>, comma-separated for several). The PRS matrix must not contain any; the command stops if it does. Phenotypes and covariates may.</p>
+<h3 id="51-default-missing-phenotypes-are-ignored">5.1 Default: missing phenotypes are ignored<a class="headerlink" href="#51-default-missing-phenotypes-are-ignored" title="Permanent link">&para;</a></h3>
+<p>A missing phenotype carries no information about the sample, so the trait is left out for that sample at every stage:</p>
+<ul>
+<li><strong>Covariate adjustment</strong> regresses each trait on the covariates using only the samples in which the trait is observed. Traits without missing values are adjusted together in a single batch.</li>
+<li><strong>RINT</strong> ranks only the observed values of each trait.</li>
+<li><strong>Standardization</strong> computes the mean and standard deviation of each trait from its observed values, then sets missing cells to exactly zero. That zero is not an imputed value: every sum below is either unaffected by it or explicitly restricted to observed traits.</li>
+<li><strong>Weights</strong> are estimated from the mapped pairs in which the trait is observed, and <code>N.Obs</code> in the weights file records how many.</li>
+<li><strong>Scores.</strong> The numerator and the phenotype norm run over the observed traits only, because missing cells are zero; in Mahalanobis mode they use the sub-matrix <span class="arithmatex">\(M_{O_i}\)</span>, so unobserved traits do not enter on either side. The covariance <span class="arithmatex">\(\Sigma_y\)</span> is estimated from the zero-filled standardized matrix, which amounts to mean imputation for that estimate only. The PRS norm uses all traits by default and the observed traits with <code>--exact-norm</code>; see section 2. With <code>--no-norm</code>, the legacy denominator is the total absolute weight of the observed traits.</li>
+<li><strong><code>N.Traits</code></strong> reports, for every phenotyped sample, the number of observed traits with non-zero weight. A sample with none receives <code>NO_OBS_TRAITS</code>.</li>
+</ul>
+<p>Two consequences are worth knowing. First, ignoring a trait and imputing its standardized mean give the same numerator, because an imputed zero contributes nothing to any candidate's score; with the default PRS norm over all traits, the Z-scores and ranks are then identical as well, and only <code>COR</code> and <code>N.Traits</code> differ. Second, the observed block <span class="arithmatex">\(M_{O_i}\)</span> of the precision matrix is the precision of the observed traits conditional on the unobserved ones, not the inverse of their marginal covariance. When a missing trait is strongly correlated with an observed one, this gives the observed trait more weight than the marginal form would. A per-pattern marginal form is a possible future refinement.</p>
+<h3 id="52-missing-as-mean-and-missing-as-half-min">5.2 <code>--missing-as-mean</code> and <code>--missing-as-half-min</code><a class="headerlink" href="#52-missing-as-mean-and-missing-as-half-min" title="Permanent link">&para;</a></h3>
+<p>Both options fill missing phenotype cells immediately after trait matching (step 3 of the pipeline), before covariate adjustment and RINT, and then treat the filled cells as observed everywhere: in the regression, the ranks, the standardization, the weights and the scores. <code>N.Traits</code> then counts all traits with non-zero weight.</p>
+<ul>
+<li><code>--missing-as-mean</code> fills each missing cell with the mean of the observed values of that trait. As noted above, this changes Z-scores little relative to ignoring, but the filled cells do participate in RINT ranks, in the standard deviation, in the weights, and in the Mahalanobis quadratic form.</li>
+<li><code>--missing-as-half-min</code> fills each missing cell with half of the minimum observed value of that trait, the usual convention in metabolomics and other assay data when a missing measurement means "below the detection limit". It assumes positive measurements; a warning is issued for traits whose minimum is not positive, since half of it is then not below the observed values. With <code>--rint</code>, the filled cells form a tied block strictly below all observed values and are transformed to a low value, so the exact fraction of the minimum does not matter there. A quick diagnostic for informative missingness is whether the mapped samples' own standardized PRS for a trait is systematically negative when that trait is missing.</li>
+</ul>
+<p>The two options cannot be combined. Traits with no observed value at all are left missing with a warning.</p>
+<h3 id="53-missing-covariates">5.3 Missing covariates<a class="headerlink" href="#53-missing-covariates" title="Permanent link">&para;</a></h3>
+<p>By default, every sample with at least one missing covariate is dropped from the phenotype matrix before adjustment, the number dropped is logged, and those samples do not appear in the output at all. Entries of <code>--sample-tsv</code> that refer to dropped samples are skipped. With <code>--cov-impute-mean</code>, missing covariate values are instead replaced by the mean of the observed values of that covariate, and the samples are kept.</p>
+<h3 id="54-choosing-an-option">5.4 Choosing an option<a class="headerlink" href="#54-choosing-an-option" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>situation</th>
+<th>recommendation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>missing at random, or reasons unrelated to the trait value</td>
+<td>default (ignore)</td>
+</tr>
+<tr>
+<td>missing means below detection limit</td>
+<td><code>--missing-as-half-min</code></td>
+</tr>
+<tr>
+<td>reproducing an analysis that imputed means</td>
+<td><code>--missing-as-mean</code></td>
+</tr>
+<tr>
+<td>a few samples lack a covariate</td>
+<td>default (drop) if they are few, <code>--cov-impute-mean</code> if they are many</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-practical-notes">6. Practical notes<a class="headerlink" href="#6-practical-notes" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Use <code>--rint</code> for phenotypes with skewed distributions; the scores rely on linear relationships between standardized values.</li>
+<li>Adjust for covariates that affect phenotypes but not PRS, such as age, sex and assay batch, so that the weights and scores reflect genetic prediction rather than shared covariate effects.</li>
+<li>In Mahalanobis mode, prefer <code>--auto-lambda</code>, or set <code>--lambda</code> in the 0.3 to 0.6 range; both extremes perform poorly on data with many correlated traits.</li>
+<li>Inspect <code>[out].weights.tsv.gz</code>: traits with very few observations behind their weight are estimated noisily, and traits with weights near zero contribute nothing. Thresholds on the number of observations per trait and per sample are a planned addition.</li>
+<li><code>--z-threshold</code> and <code>--z-diff</code> control the calls, not the scores. Lower values call more matches and more clear winners; the defaults (1.96 and 2.0) are conservative.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.indexes", "navigation.sections"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

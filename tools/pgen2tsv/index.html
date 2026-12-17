@@ -604,6 +604,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -799,6 +803,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../region_assoc_twotraits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    region-assoc-twotraits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../match_prs_pheno/" class="md-nav__link">
         
   
@@ -807,6 +839,34 @@
     
   
     match-prs-pheno
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../match_prs_pheno_methods/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    match-prs-pheno methods
   
 
     
@@ -1253,6 +1313,7 @@
 </ul>
 <h2 id="additional-options">Additional Options<a class="headerlink" href="#additional-options" title="Permanent link">&para;</a></h2>
 <ul>
+<li><code>--space-delim</code> : Read input tables (phenotype/covariate matrices, pair files, sample/trait/variant lists) as delimited by single spaces instead of tabs (default: tab-delimited). See <a href="../../formats/phenotypes/#delimiters">Phenotype file formats</a>.</li>
 <li><code>--sample-list</code> : Comma-separated list of sample IDs to include.</li>
 <li><code>--sample-file</code> : File containing the list of sample IDs to include (one per line). At most one of <code>--sample-list</code> and <code>--sample-file</code> may be given; if neither is given, all samples are included.</li>
 <li><code>--idx-begin</code> : Starting index used by <code>--var</code> (default: 0). Use <code>1</code> when the variant file holds 1-based indices, such as the <code>INDEX</code> column of an indexed pvar file.</li>
@@ -1317,6 +1378,7 @@ Available Options:
 == Output options ==
    --out            [STR: ]             : Output file (use .gz suffix for bgzipped output)
    --sparse         [FLG: OFF]          : Emit sparse [IDX]:[GENO] for non-REF/REF samples instead of full genotypes
+   --space-delim    [FLG: OFF]          : Input tables (phenotype/covariate matrices, pair files, sample/trait/variant lists) are delimited by single spaces instead of tabs (default: tab-delimited)
 
 
 NOTES:
@@ -1375,6 +1437,10 @@ When --help was included in the argument. The program prints the help message bu
     
     
       <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
       
     
   </body>
