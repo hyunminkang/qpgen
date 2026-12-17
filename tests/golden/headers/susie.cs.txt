@@ -1,0 +1,1 @@
+#trait	variant	pip	cs_id	alpha	region	n_region_vars	cs_size	cs_lbf	var_lbf	mu	mu2	af	n	beta	se	log10p	signal_id	post_beta	post_sd	REF	ALT	MAF	ALT_AC	AN	n_genotyped	geno_sd

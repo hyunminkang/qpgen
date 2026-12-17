@@ -1,6 +1,7 @@
 #include "susie_utils.h"
 #include "qgenlib/qgen_error.h"
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <algorithm>
 #include <numeric>
@@ -9,23 +10,20 @@
 
 namespace susie {
 
-// Effects whose estimated prior variance is at most this are inactive: their
-// alpha stays uniform (1/p) and carries no information. Same as susieR's
-// prior_tol default.
-static const double SUSIE_PRIOR_TOL = 1e-9;
-
 // Reported PIP = 1 - prod_l (1 - alpha_lj) over ACTIVE effects only, as in
-// susieR's susie_get_pip(prior_tol = 1e-9). Counting inactive effects would add
-// a spurious floor of 1 - (1 - 1/p)^{#inactive} to every variant (0.077 at p =
-// 100 with 8 inactive effects).
-static VectorXd reported_pip(const MatrixXd& alpha, const VectorXd& V) {
+// susieR's susie_get_pip(prior_tol = 1e-9). Effects whose prior variance is at
+// most prior_tol are inactive: their alpha is (near) uniform and carries no
+// information. Counting them would add a spurious floor of
+// 1 - (1 - 1/p)^{#inactive} to every variant (0.077 at p = 100 with 8 inactive
+// effects).
+VectorXd reported_pip(const MatrixXd& alpha, const VectorXd& V, double prior_tol) {
     const int L = (int)alpha.rows();
     const int p = (int)alpha.cols();
     VectorXd pip(p);
     for (int j = 0; j < p; ++j) {
         double prod = 1.0;
         for (int l = 0; l < L; ++l)
-            if (V(l) > SUSIE_PRIOR_TOL) prod *= (1.0 - alpha(l, j));
+            if (V(l) > prior_tol) prod *= (1.0 - alpha(l, j));
         pip(j) = 1.0 - prod;
     }
     return pip;
@@ -157,37 +155,82 @@ static double ser_loglik(double v, const ArrayXd& betahat2,
     return m + std::log((w - m).exp().sum());
 }
 
+// Golden-section maximization of f on [a, b]; returns the midpoint of the final bracket.
+template <class F>
+static double golden_max(const F& f, double a, double b, double tol) {
+    const double gr = (std::sqrt(5.0) - 1.0) / 2.0;
+    double c = b - gr * (b - a), d = a + gr * (b - a);
+    double fc = f(c), fd = f(d);
+    for (int i = 0; i < 100 && (b - a) > tol; ++i) {
+        if (fc > fd) { b = d; d = c; fd = fc; c = b - gr * (b - a); fc = f(c); }
+        else         { a = c; c = d; fc = fd; d = a + gr * (b - a); fd = f(d); }
+    }
+    return (a + b) / 2.0;
+}
+
+// Prior variance maximizing the SER likelihood. The search interval comes from
+// the SER's own statistics, so the result scales with y^2 and with each
+// column's scale. Every per-variant BF_j(V) peaks at betahat_j^2 - s2_j, so the
+// likelihood decreases above vhi = max_j(betahat_j^2 - s2_j); far below min s2
+// it is linear in V. The likelihood can have more than one local maximum: a
+// log-V grid (step 0.25 over the top 8 log units, step <= 1 below) locates them
+// and each one is refined by golden section. The previous value is kept when it
+// is better (as susieR), and 0 is returned when the null is at least as good.
 static double optimize_prior_variance(const ArrayXd& betahat2,
                                       const ArrayXd& s2,
                                       const ArrayXd& logpi,
-                                      double lo, double hi) {
-    // golden-section search on log(v), then compare against the null (v = 0)
-    const double gr = (std::sqrt(5.0) - 1.0) / 2.0;
-    double a = std::log(lo), b = std::log(hi);
-    double c = b - gr * (b - a), d = a + gr * (b - a);
-    double fc = ser_loglik(std::exp(c), betahat2, s2, logpi);
-    double fd = ser_loglik(std::exp(d), betahat2, s2, logpi);
-    for (int i = 0; i < 100 && (b - a) > 1e-6; ++i) {
-        if (fc > fd) { b = d; d = c; fd = fc; c = b - gr * (b - a); fc = ser_loglik(std::exp(c), betahat2, s2, logpi); }
-        else         { a = c; c = d; fc = fd; d = a + gr * (b - a); fd = ser_loglik(std::exp(d), betahat2, s2, logpi); }
+                                      double v_prev) {
+    double vhi = -std::numeric_limits<double>::infinity();
+    double s2min = std::numeric_limits<double>::infinity();
+    for (Eigen::Index j = 0; j < betahat2.size(); ++j) {
+        if (!std::isfinite(logpi(j))) continue;
+        vhi = std::max(vhi, betahat2(j) - s2(j));
+        s2min = std::min(s2min, s2(j));
     }
-    double v_opt   = std::exp((a + b) / 2.0);
-    double ll_opt  = ser_loglik(v_opt, betahat2, s2, logpi);
-    double ll_null = ser_loglik(0.0,   betahat2, s2, logpi);
-    return (ll_null > ll_opt) ? 0.0 : v_opt;
+    if (!(vhi > 0.0) || !std::isfinite(vhi)) return 0.0;   // every BF_j decreases in V
+
+    auto f = [&](double log_v) { return ser_loglik(std::exp(log_v), betahat2, s2, logpi); };
+    const double hi = std::log(vhi), mid = hi - 8.0;
+    const double lo = std::min(std::log(1e-6 * s2min), mid);
+    std::vector<double> g;
+    if (lo < mid) {
+        const int m0 = (int)std::ceil(mid - lo);
+        for (int i = 0; i < m0; ++i) g.push_back(lo + i * (mid - lo) / m0);
+    }
+    for (int i = 0; i <= 32; ++i) g.push_back(mid + 0.25 * i);
+    const int m = (int)g.size();
+    std::vector<double> fg(m);
+    for (int k = 0; k < m; ++k) fg[k] = f(g[k]);
+
+    const double ninf = -std::numeric_limits<double>::infinity();
+    double best = ninf, lv_best = hi;
+    for (int k = 0; k < m; ++k) {
+        if (fg[k] < (k > 0 ? fg[k - 1] : ninf) || fg[k] < (k + 1 < m ? fg[k + 1] : ninf)) continue;
+        double lv = golden_max(f, g[std::max(0, k - 1)], g[std::min(m - 1, k + 1)], 1e-6);
+        double fv = f(lv);
+        if (fg[k] > fv) { lv = g[k]; fv = fg[k]; }
+        if (fv > best) { best = fv; lv_best = lv; }
+    }
+    double v = std::exp(lv_best);
+    if (v_prev > 0.0) {
+        const double f_prev = ser_loglik(v_prev, betahat2, s2, logpi);
+        if (f_prev > best) { v = v_prev; best = f_prev; }
+    }
+    return (best > ser_loglik(0.0, betahat2, s2, logpi)) ? v : 0.0;
 }
 
-// xtr = X' r, with r the residual excluding the effect being updated.
+// xtr = X' r, with r the residual excluding the effect being updated. V_init is
+// the effect's current prior variance (kept when estimate_v is false).
 static SER single_effect_regression(const ArrayXd& xtr,
                                      const ArrayXd& xtx, double sigma2,
                                      double V_init, const ArrayXd& logpi,
-                                     bool estimate_v, double v_lo, double v_hi) {
+                                     bool estimate_v) {
     const int p = (int)xtr.size();
     ArrayXd betahat = xtr / xtx;
     ArrayXd s2 = sigma2 / xtx;
     ArrayXd betahat2 = betahat.square();
 
-    double v = estimate_v ? optimize_prior_variance(betahat2, s2, logpi, v_lo, v_hi)
+    double v = estimate_v ? optimize_prior_variance(betahat2, s2, logpi, V_init)
                           : V_init;
 
     SER out; out.V = v;
@@ -212,6 +255,10 @@ static SER single_effect_regression(const ArrayXd& xtr,
     ArrayXd post_var = 1.0 / (1.0 / s2 + 1.0 / v);
     ArrayXd mu  = (post_var / s2) * betahat;
     ArrayXd mu2 = mu.square() + post_var;
+
+    // zero-weight (unusable) columns carry no evidence: log BF 0, as susieR
+    for (int j = 0; j < p; ++j)
+        if (!std::isfinite(logpi(j))) lbf(j) = 0.0;
 
     out.alpha   = a.matrix();
     out.mu      = mu.matrix();
@@ -264,8 +311,11 @@ SusieFit fit_susie(SusieDesign& d, const VectorXd& y, const VectorXd& Xty, const
     VectorXd lbf   = VectorXd::Zero(L);
     VectorXd V     = VectorXd::Constant(L, opt.scaled_prior_variance * var_y);
     double sigma2  = var_y > 0.0 ? var_y : 1.0;
+    // fixed residual variance: the sample variance of y (n - 1), as susieR
+    if (!opt.estimate_residual_variance && var_y > 0.0 && n > 1) sigma2 = var_y * n / (n - 1.0);
 
     VectorXd b_bar = VectorXd::Zero(p);
+    VectorXd neg_kl = VectorXd::Zero(L);
 
     // Two equivalent ways to form X'r_l for each single effect, picked by shape:
     //   p <= n : sufficient statistics (as susieR's susie_ss). X'X is the design's
@@ -285,6 +335,7 @@ SusieFit fit_susie(SusieDesign& d, const VectorXd& y, const VectorXd& Xty, const
 
     SusieFit fit; fit.converged = false; fit.niter = 0;
     double obj_prev = -std::numeric_limits<double>::infinity();
+    bool elbo_decreased = false;
     MatrixXd alpha_prev = alpha;
 
     for (int iter = 0; iter < opt.max_iter; ++iter) {
@@ -297,8 +348,12 @@ SusieFit fit_susie(SusieDesign& d, const VectorXd& y, const VectorXd& Xty, const
             if (use_suff) xtr = (Xty - Q_minus).array();
             else          xtr = (X.transpose() * (y - Q_minus)).array();
             SER ser = single_effect_regression(xtr, xtx, sigma2, V(l), logpi,
-                                               opt.estimate_prior_variance,
-                                               opt.prior_v_min, opt.prior_v_max);
+                                               opt.estimate_prior_variance);
+            // -KL(q_l || prior) = lbf_l + (-2 r_l'X b_l + sum_j d_j alpha_j mu2_j) / (2 sigma2)
+            neg_kl(l) = ser.V > 0.0
+                ? ser.lbf + (-2.0 * (xtr * ser.alpha.array() * ser.mu.array()).sum()
+                             + (xtx * ser.alpha.array() * ser.mu2.array()).sum()) / (2.0 * sigma2)
+                : 0.0;
             alpha.row(l)        = ser.alpha.transpose();
             mu.row(l)           = ser.mu.transpose();
             mu2.row(l)          = ser.mu2.transpose();
@@ -333,26 +388,43 @@ SusieFit fit_susie(SusieDesign& d, const VectorXd& y, const VectorXd& Xty, const
             }
             erss += (xtx * (a * m2)).sum();
         }
-        if (opt.estimate_residual_variance && std::isfinite(erss) && erss > 0.0) sigma2 = erss / n;
 
-        double elbo = -0.5 * n * std::log(2.0 * M_PI * sigma2) - erss / (2.0 * sigma2);
-        for (int l = 0; l < L; ++l) elbo += lbf(l);
+        // Evidence lower bound at the residual variance this sweep used
+        const double elbo = -0.5 * n * std::log(2.0 * M_PI * sigma2) - erss / (2.0 * sigma2) + neg_kl.sum();
+        if (iter > 0 && elbo < obj_prev - 1e-6 * std::abs(obj_prev) && !elbo_decreased) {
+            elbo_decreased = true;
+            notice("fit_susie(): the ELBO decreased from %.6f to %.6f at iteration %d", obj_prev, elbo, iter + 1);
+        }
         fit.elbo.push_back(elbo);
 
         fit.niter = iter + 1;
         bool done = false;
         if (opt.convergence_method == SusieOptions::ELBO) {
             if (iter > 0 && std::abs(elbo - obj_prev) < opt.tol) done = true;
-            obj_prev = elbo;
         } else {
             double da = (alpha - alpha_prev).cwiseAbs().maxCoeff();
             if (iter > 0 && da < opt.tol) done = true;
             alpha_prev = alpha;
         }
+        obj_prev = elbo;
+        // as susieR: the residual variance is not updated on the converging sweep,
+        // so sigma2 is the value the reported alpha / mu / lbf were computed with
         if (done) { fit.converged = true; break; }
+        if (opt.estimate_residual_variance && std::isfinite(erss) && erss > 0.0) sigma2 = erss / n;
     }
 
-    VectorXd pip = reported_pip(alpha, V);
+    // inactive effects: prior variance negligible relative to var(y), per unit of
+    // the design's typical column scale (1e-9 * var(y) for standardized genotypes)
+    {
+        std::vector<double> d_usable;
+        d_usable.reserve(n_active);
+        for (int j = 0; j < p; ++j)
+            if (std::isfinite(logpi(j))) d_usable.push_back(xtx(j));
+        std::nth_element(d_usable.begin(), d_usable.begin() + d_usable.size() / 2, d_usable.end());
+        const double d_med = d_usable[d_usable.size() / 2];
+        if (var_y > 0.0 && d_med > 0.0) fit.prior_tol = 1e-9 * var_y * std::max(1, n - 1) / d_med;
+    }
+    VectorXd pip = reported_pip(alpha, V, fit.prior_tol);
 
     VectorXd Xb = X * b_bar;
     fit.alpha = alpha; fit.mu = mu; fit.mu2 = mu2;
@@ -415,7 +487,7 @@ static double susie_inf_optimize_V(const ArrayXd& pw, const ArrayXd& res,
 // SusieDesign: trait-independent, region-level work
 // ---------------------------------------------------------------------------
 
-SusieDesign::SusieDesign(MatrixXd&& X, bool standardize) : X_(std::move(X)) {
+SusieDesign::SusieDesign(MatrixXd&& X, bool standardize) : X_(std::move(X)), standardized_(standardize) {
     const int n = (int)X_.rows();
     const int p = (int)X_.cols();
     xtx_.setZero(p);
@@ -1016,7 +1088,8 @@ SusieFit fit_susie_ash(SusieDesign& d, const VectorXd& y, const VectorXd& Xty, c
 // Minimum absolute correlation among a set of design columns. For large sets the
 // estimate is based on a random subsample of up to 100 columns (mirrors
 // susieR's get_purity()).
-static double set_purity(const std::vector<int32_t>& vars, SusieDesign& d) {
+static double set_purity(const std::vector<int32_t>& vars, SusieDesign& d,
+                         const std::vector<int32_t>* design_indices) {
     const int k = (int)vars.size();
     if (k <= 1) return 1.0;
 
@@ -1027,6 +1100,8 @@ static double set_purity(const std::vector<int32_t>& vars, SusieDesign& d) {
         use.resize(100);
     }
     const int m = (int)use.size();
+    if (design_indices)
+        for (int32_t& j : use) j = design_indices->at(j);
     // Pairwise inner products: looked up in the cached X'X when the design has
     // one, otherwise one symmetric rank-n update over the sampled columns (BLAS
     // dsyrk when available) rather than m(m-1)/2 separate length-n dot products.
@@ -1053,11 +1128,13 @@ static double set_purity(const std::vector<int32_t>& vars, SusieDesign& d) {
     return min_abs;
 }
 
-std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
-                                      double coverage, double min_abs_corr) {
+static std::vector<CredibleSet> get_cs(const SusieFit& fit, SusieDesign& d, double coverage,
+                                       double min_abs_corr, const std::vector<int32_t>* design_indices,
+                                       std::vector<CsDiagnostic>* diagnostics = nullptr) {
     std::vector<CredibleSet> out;
     const int L = (int)fit.alpha.rows();
     const int p = (int)fit.alpha.cols();
+    if (diagnostics) diagnostics->assign(L, CsDiagnostic{});
     if (L == 0 || p == 0) return out;
 
     std::vector<std::vector<int32_t> > kept_sets; // for de-duplication
@@ -1066,12 +1143,11 @@ std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
         // inactive effects (V ~ 0) have uniform alpha and never form a credible
         // set, even in a small high-LD region where purity alone would pass
         // (susieR's susie_get_cs skips V <= prior_tol the same way)
-        if (fit.V.size() == L && !(fit.V(l) > SUSIE_PRIOR_TOL)) continue;
+        if (fit.V.size() == L && !(fit.V(l) > fit.prior_tol)) continue;
 
         // order variables by descending alpha within this effect
         std::vector<int32_t> order(p);
         std::iota(order.begin(), order.end(), 0);
-        const double* arow = fit.alpha.row(l).data();
         std::sort(order.begin(), order.end(),
                   [&](int32_t a, int32_t b) { return fit.alpha(l, a) > fit.alpha(l, b); });
 
@@ -1084,20 +1160,32 @@ std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
             cum += fit.alpha(l, j);
             if (cum >= coverage) break;
         }
-        (void)arow;
-
-        // an effect that explains nothing spreads alpha ~ uniformly; its set will be
-        // large with low purity and is filtered out below.
-        double purity = set_purity(vars, d);
-        if (purity < min_abs_corr) continue;
+        const double purity = set_purity(vars, d, design_indices);
+        CsDiagnostic* diag = diagnostics ? &(*diagnostics)[l] : nullptr;
+        if (diag) {
+            diag->candidate_size = (int32_t)vars.size();
+            diag->lead_variant = vars.front();
+            diag->coverage = cum;
+            diag->purity = purity;
+        }
+        if (purity < min_abs_corr) {
+            if (diag) diag->status = "low_purity";
+            continue;
+        }
 
         // de-duplicate: skip if an identical set was already reported
         std::vector<int32_t> sorted_vars = vars;
         std::sort(sorted_vars.begin(), sorted_vars.end());
-        bool dup = false;
-        for (const auto& ks : kept_sets) if (ks == sorted_vars) { dup = true; break; }
-        if (dup) continue;
-        kept_sets.push_back(sorted_vars);
+        const auto match = std::find(kept_sets.begin(), kept_sets.end(), sorted_vars);
+        if (match != kept_sets.end()) {
+            if (diag) {
+                diag->status = "duplicate";
+                diag->duplicate_of = out[match - kept_sets.begin()].effect_index;
+            }
+            continue;
+        }
+        kept_sets.push_back(std::move(sorted_vars));
+        if (diag) diag->status = "reported";
 
         CredibleSet cs;
         cs.effect_index = l;
@@ -1112,6 +1200,24 @@ std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
         out.push_back(std::move(cs));
     }
     return out;
+}
+
+std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
+                                      double coverage, double min_abs_corr) {
+    return get_cs(fit, d, coverage, min_abs_corr, nullptr);
+}
+
+std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
+                                      double coverage, double min_abs_corr,
+                                      const std::vector<int32_t>& design_indices) {
+    return get_cs(fit, d, coverage, min_abs_corr, &design_indices);
+}
+
+std::vector<CredibleSet> susie_get_cs(const SusieFit& fit, SusieDesign& d,
+                                      double coverage, double min_abs_corr,
+                                      const std::vector<int32_t>& design_indices,
+                                      std::vector<CsDiagnostic>& diagnostics) {
+    return get_cs(fit, d, coverage, min_abs_corr, &design_indices, &diagnostics);
 }
 
 // ---------------------------------------------------------------------------
@@ -1136,8 +1242,29 @@ SusieResult fit_susie_trait(SusieDesign& d, const VectorXd& pheno_vec, const Vec
         res.fit = fit_susie_ash(d, y, Xty, opt);
     else
         res.fit = fit_susie(d, y, Xty, opt);
-    res.cs = susie_get_cs(res.fit, d, coverage, min_abs_corr);
+    res.cs = get_cs(res.fit, d, coverage, min_abs_corr, nullptr, &res.diagnostics);
     return res;
+}
+
+std::string lbf_header(int L) {
+    std::string s;
+    for (int l = 0; l < L; ++l) s += "\tlbf.L" + std::to_string(l + 1);
+    return s;
+}
+
+std::string lbf_values(const SusieFit& fit, int j, int L, bool usable) {
+    std::string s;
+    char buf[32];
+    const int rows = (int)fit.lbf_variable.rows();
+    for (int l = 0; l < L; ++l) {
+        if (usable && l < rows) {
+            snprintf(buf, sizeof(buf), "\t%.6g", fit.lbf_variable(l, j));
+            s += buf;
+        } else {
+            s += "\tNA";
+        }
+    }
+    return s;
 }
 
 SusieResult simple_susie_without_missing(const VectorXd& pheno_vec,

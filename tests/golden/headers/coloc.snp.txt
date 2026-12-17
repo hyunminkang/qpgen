@@ -1,0 +1,1 @@
+#variant	method	cs1	cs2	idx1	idx2	lbf1	lbf2	SNP.PP.H4

@@ -1137,13 +1137,9 @@ PglErr PgfiInitPhase2Ex(PgenHeaderCtrl header_ctrl, uint32_t allele_cts_already_
   if (const_vrec_width) {
     assert(!is_pgi);
     // no allele counts to verify if fixed-width
-    // always need ldbase_raw_genovec
-    *pgr_alloc_cacheline_ct_ptr = NypCtToCachelineCt(pgfip->raw_sample_ct);
     *max_vrec_width_ptr = const_vrec_width;
-    if (!use_blockload) {
-      // using fread() single-variant-at-a-time, need pgr.fread_buf
-      *pgr_alloc_cacheline_ct_ptr += DivUp(const_vrec_width, kCacheline);
-    }
+    // Fixed-width dosage records also need PgrInit's variant and dosage workspaces.
+    *pgr_alloc_cacheline_ct_ptr = CountPgrAllocCachelinesRequired(pgfip->raw_sample_ct, pgfip->gflags, pgfip->max_allele_ct, use_blockload? 0 : const_vrec_width);
     if ((!(header_ctrl & 192)) || (pgfip->const_vrtype == kPglVrtypePlink1)) {
       return kPglRetSuccess;
     }

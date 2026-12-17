@@ -4,6 +4,7 @@
 #include "qgenlib/phred_helper.h"
 #include "qgenlib/hts_utils.h"
 #include "qpgen.h"
+#include "qpgen_utils.h"
 #include <cmath>
 
 int32_t match_plp_geno(int32_t argc, char** argv) {
@@ -51,6 +52,10 @@ int32_t match_plp_geno(int32_t argc, char** argv) {
 
   if ( outf.empty() ) 
     error("Output prefix (--out) must be specified");
+
+  htsFile* summary = open_text_output(outf + ".summary");
+  htsFile* best = open_text_output(outf + ".best");
+  htsFile* full = skipfull ? NULL : open_text_output(outf + ".full.tsv.gz");
 
   // open the Plink file
   PlinkReader pr;
@@ -219,54 +224,42 @@ int32_t match_plp_geno(int32_t argc, char** argv) {
   }
 
   // print the summary file
-  htsFile* fp = hts_open((outf + ".summary").c_str(), "w");
-  if ( fp == NULL ) 
-    error("Failed to open %s", (outf + ".summary").c_str());
-  
-  hprintf(fp, "plp_file:\t%s\n", plpf.c_str());
-  hprintf(fp, "var_file:\t%s\n", varf.c_str());
-  hprintf(fp, "n_samples:\t%zu\n", pr.samp_idx.size());
-  hprintf(fp, "n_variants:\t%d\n", nmatches);
-  hprintf(fp, "n_reads:\t%llu\n", nreads);
-  hprintf(fp, "max_depth:\t%d\n", maxdepth);
+  hprintf(summary, "plp_file:\t%s\n", plpf.c_str());
+  hprintf(summary, "var_file:\t%s\n", varf.c_str());
+  hprintf(summary, "n_samples:\t%zu\n", pr.samp_idx.size());
+  hprintf(summary, "n_variants:\t%d\n", nmatches);
+  hprintf(summary, "n_reads:\t%llu\n", nreads);
+  hprintf(summary, "max_depth:\t%d\n", maxdepth);
   for(int32_t i=0; i < topk; ++i) {
     if ( best_idx[i] >= 0 ) {
-      hprintf(fp, "top%d:\t%s\t%.5lf\n", i+1, 
+      hprintf(summary, "top%d:\t%s\t%.5lf\n", i+1,
                 pr.samps[pr.samp_idx[best_idx[i]]-1].indID.c_str(), 
                 best_llks[i]);
     }
     else {
-      hprintf(fp, "top%d:\tNA\tNA\n", i+1);
+      hprintf(summary, "top%d:\tNA\tNA\n", i+1);
     }
   }
-  hts_close(fp);
-
-  fp = hts_open((outf + ".best").c_str(), "w");
-  if ( fp == NULL ) 
-    error("Failed to open %s", (outf + ".best").c_str());
+  hts_close(summary);
 
   if ( best_idx[0] >= 0 ) {
-    hprintf(fp, "%s\t%.5lf\n", 
+    hprintf(best, "%s\t%.5lf\n",
                 pr.samps[pr.samp_idx[best_idx[0]]-1].indID.c_str(), 
                 best_llks[0]);
   }
   else {
-    hprintf(fp, "NA\tNA\n");
+    hprintf(best, "NA\tNA\n");
   }
-  hts_close(fp);
+  hts_close(best);
 
-  if ( !skipfull ) {
-    fp = hts_open((outf + ".full.tsv.gz").c_str(), "wz");
-    if ( fp == NULL ) 
-      error("Failed to open %s", (outf + ".best").c_str());
-
-    hprintf(fp, "#SAMPLE_ID\tLOG10LLK\n");
+  if ( full ) {
+    hprintf(full, "#SAMPLE_ID\tLOG10LLK\n");
     for(int32_t i=0; i < nsamps; ++i) {
-      hprintf(fp, "%s\t%.5lf\n", 
+      hprintf(full, "%s\t%.5lf\n",
                   pr.samps[pr.samp_idx[i]-1].indID.c_str(), 
                   llks[i]);
     }
-    hts_close(fp);
+    hts_close(full);
   }
 
   return 0;

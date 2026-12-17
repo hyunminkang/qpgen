@@ -1,20 +1,22 @@
 #include "susie_export.h"
 #include "qgenlib/qgen_error.h"
-#include "htslib/bgzf.h"
 #include <cmath>
 #include <cstring>
 
 namespace susie_export {
+
+BGZF* open_stats_output(const char* path) {
+    BGZF* fp = bgzf_open(path, "w");
+    if ( fp == NULL ) error("Cannot open %s for writing", path);
+    return fp;
+}
 
 namespace {
 
 // Thin BGZF writer with the primitive types used by the format.
 class BgzfWriter {
 public:
-    explicit BgzfWriter(const char* path) : path_(path) {
-        fp_ = bgzf_open(path, "w");
-        if ( fp_ == NULL ) error("Cannot open %s for writing", path);
-    }
+    BgzfWriter(BGZF* stream, const char* path) : path_(path), fp_(stream ? stream : open_stats_output(path)) {}
     ~BgzfWriter() { if ( fp_ ) bgzf_close(fp_); }
 
     void raw(const void* data, size_t nbytes) {
@@ -71,11 +73,18 @@ void write_suff_stats(const char* path, const RegionMeta& meta,
                       const Eigen::MatrixXd& XtX, const Eigen::MatrixXd& Xty,
                       const Eigen::VectorXd& yty)
 {
+    write_suff_stats(nullptr, path, meta, XtX, Xty, yty);
+}
+
+void write_suff_stats(BGZF* stream, const char* path, const RegionMeta& meta,
+                      const Eigen::MatrixXd& XtX, const Eigen::MatrixXd& Xty,
+                      const Eigen::VectorXd& yty)
+{
     const int32_t p = (int32_t)XtX.rows();
     const int32_t K = (int32_t)Xty.cols();
     if ( XtX.cols() != p || Xty.rows() != p || yty.size() != K )
         error("susie_export: inconsistent dimensions for sufficient statistics");
-    BgzfWriter w(path);
+    BgzfWriter w(stream, path);
     write_header(w, "QPGNSUFF", meta, p, K);
     w.dbls(XtX);
     w.dbls(Xty);
@@ -88,12 +97,20 @@ void write_rss_stats(const char* path, const RegionMeta& meta,
                      const Eigen::MatrixXd& bhat, const Eigen::MatrixXd& shat,
                      const Eigen::VectorXd& var_y)
 {
+    write_rss_stats(nullptr, path, meta, R, z, bhat, shat, var_y);
+}
+
+void write_rss_stats(BGZF* stream, const char* path, const RegionMeta& meta,
+                     const Eigen::MatrixXd& R, const Eigen::MatrixXd& z,
+                     const Eigen::MatrixXd& bhat, const Eigen::MatrixXd& shat,
+                     const Eigen::VectorXd& var_y)
+{
     const int32_t p = (int32_t)R.rows();
     const int32_t K = (int32_t)z.cols();
     if ( R.cols() != p || z.rows() != p || bhat.rows() != p || bhat.cols() != K ||
          shat.rows() != p || shat.cols() != K || var_y.size() != K )
         error("susie_export: inconsistent dimensions for RSS statistics");
-    BgzfWriter w(path);
+    BgzfWriter w(stream, path);
     write_header(w, "QPGN_RSS", meta, p, K);
     w.dbls(R);
     w.dbls(z);

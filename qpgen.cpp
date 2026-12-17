@@ -877,15 +877,10 @@ bool MultiPgenIdxReader::read_pivar(const char* cpra) {      // change the curre
 
 bool MultiPgenIdxReader::get_genos() {                               // read the genotypes at the current variant position
     if ( idx_cur_reader >= 0 ) {
-        bool ret = p_readers[idx_cur_reader]->get_genos();
-        if ( ret ) {
-            if ( dosage_present ) {
-                dbl_buf = (double*)p_readers[idx_cur_reader]->get_dbl_buf();
-            }
-            else {
-                //std::copy(p_readers[idx_cur_reader]->get_int_buf().begin(), p_readers[idx_cur_reader]->get_int_buf().end(), int_buf.begin());
-                int_buf = p_readers[idx_cur_reader]->get_int_buf();
-            }
+        PgenIdxReader* pr = p_readers[idx_cur_reader];
+        bool ret = pr->get_genos();
+        if ( ret && !pr->is_dosage_present() ) {
+            int_buf = pr->get_int_buf();
         }
         return ret;
     }
@@ -896,15 +891,8 @@ bool MultiPgenIdxReader::get_genos_sparse() {                        // read gen
     if ( idx_cur_reader >= 0 ) {
         PgenIdxReader* pr = p_readers[idx_cur_reader];
         bool ret = pr->get_genos_sparse();
-        if ( ret ) {
-            if ( dosage_present ) {
-                dbl_buf = (double*)pr->get_dbl_buf();
-            }
-            else if ( !pr->is_sparse() ) {
-                // dense hardcalls: mirror get_genos() copy behavior
-                int_buf = pr->get_int_buf();
-            }
-            // sparse: exposed via is_sparse()/get_sparse_*() delegating accessors
+        if ( ret && !pr->is_dosage_present() && !pr->is_sparse() ) {
+            int_buf = pr->get_int_buf();
         }
         return ret;
     }

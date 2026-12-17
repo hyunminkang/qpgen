@@ -1,6 +1,121 @@
 #include "qpgen_utils.h"
 
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <map>
+#include <sys/stat.h>
+#include <unistd.h>
+
+htsFile* open_text_output(const std::string& path) {
+    const bool gz = path.size() >= 3 && path.compare(path.size() - 3, 3, ".gz") == 0;
+    htsFile* out = hts_open(path.c_str(), gz ? "wz" : "w");
+    if (!out) error("Cannot open output file %s for writing", path.c_str());
+    return out;
+}
+
+namespace {
+
+// Temporaries of the open TextOutputs. A fixed array of C strings, so that the
+// signal handler only reads pointers and calls unlink(). A released name is not
+// freed: the handler may be reading it.
+struct TempRegistry {
+    static const int capacity = 256;
+    char* volatile names[capacity];
+    TempRegistry() { for (int i = 0; i < capacity; ++i) names[i] = nullptr; }
+    void remove_all() {
+        for (int i = 0; i < capacity; ++i) {
+            const char* name = names[i];
+            if (name) unlink(name);
+        }
+    }
+};
+
+void remove_temps_at_exit();
+void remove_temps_on_signal(int sig);
+
+TempRegistry& temp_registry() {
+    // Constructed before atexit() is called, hence destroyed after the handler ran.
+    static TempRegistry registry;
+    static bool installed = false;
+    if (!installed) {
+        installed = true;
+        std::atexit(remove_temps_at_exit);
+        // A signal that was inherited as ignored (nohup, a background job of a
+        // non-interactive shell) stays ignored.
+        for (int sig : {SIGTERM, SIGINT, SIGHUP, SIGQUIT, SIGXCPU}) {
+            struct sigaction old;
+            if (sigaction(sig, nullptr, &old) != 0 || old.sa_handler == SIG_IGN) continue;
+            struct sigaction action;
+            std::memset(&action, 0, sizeof(action));
+            action.sa_handler = remove_temps_on_signal;
+            sigemptyset(&action.sa_mask);
+            sigaction(sig, &action, nullptr);
+        }
+    }
+    return registry;
+}
+
+void remove_temps_at_exit() { temp_registry().remove_all(); }
+
+// Removes the temporaries and lets the signal end the process with its default
+// action, so that the parent (a shell loop, a scheduler) sees death by the signal.
+void remove_temps_on_signal(int sig) {
+    temp_registry().remove_all();
+    signal(sig, SIG_DFL);
+    raise(sig); // delivered when the handler returns
+}
+
+} // namespace
+
+void TextOutput::open(const std::string& path) {
+    discard();
+    path_ = path;
+    tmp_ = path + ".tmp." + std::to_string((long)getpid());
+    struct stat st;
+    const bool exists = lstat(path.c_str(), &st) == 0;
+    if (exists && S_ISDIR(st.st_mode)) error("Cannot open output file %s for writing", path.c_str());
+    TempRegistry& registry = temp_registry();
+    for (slot_ = 0; slot_ < TempRegistry::capacity && registry.names[slot_]; ++slot_) {}
+    if (slot_ == TempRegistry::capacity) error("Too many output files are open (%d)", TempRegistry::capacity);
+    const bool gz = path.size() >= 3 && path.compare(path.size() - 3, 3, ".gz") == 0;
+    fp_ = hts_open(tmp_.c_str(), gz ? "wz" : "w");
+    if (!fp_) {
+        slot_ = -1;
+        error("Cannot open output file %s for writing", path.c_str());
+    }
+    registry.names[slot_] = strdup(tmp_.c_str());
+    // An earlier file under the final name would pass for the result of this run.
+    if (exists) unlink(path.c_str());
+}
+
+void TextOutput::commit() {
+    if (!fp_) error("Internal error: output file %s committed twice or never opened", path_.c_str());
+    htsFile* fp = fp_;
+    fp_ = nullptr;
+    if (hts_close(fp) < 0) error("Failed to finish writing output file %s", path_.c_str());
+    if (std::rename(tmp_.c_str(), path_.c_str()) != 0)
+        error("Cannot rename %s to %s", tmp_.c_str(), path_.c_str());
+    temp_registry().names[slot_] = nullptr;
+    slot_ = -1;
+}
+
+void TextOutput::discard() {
+    if (!fp_) return;
+    hts_close(fp_);
+    fp_ = nullptr;
+    unlink(tmp_.c_str());
+    temp_registry().names[slot_] = nullptr;
+    slot_ = -1;
+}
+
+void TextOutput::restart() {
+    if (!fp_) error("Internal error: output file %s restarted after it was closed", path_.c_str());
+    const std::string path = path_;
+    discard();
+    open(path);
+}
 
 // identify overlapping IDS from list1 and list2, and store sorted overlapping IDs in overlapping_ids
 int32_t identify_overlapping_ids(const std::vector<std::string>& list1, const std::vector<std::string>& list2, std::vector<std::string>& overlapping_ids) {

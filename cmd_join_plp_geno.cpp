@@ -4,6 +4,7 @@
 #include "qgenlib/phred_helper.h"
 #include "qgenlib/hts_utils.h"
 #include "qpgen.h"
+#include "qpgen_utils.h"
 #include <cmath>
 
 int32_t join_plp_geno(int32_t argc, char **argv)
@@ -46,6 +47,8 @@ int32_t join_plp_geno(int32_t argc, char **argv)
 
     if (outf.empty())
         error("Output file name must be specified");
+
+    htsFile *wh = open_text_output(outf);
 
     // open the Plink file
     PlinkReader pr;
@@ -101,9 +104,6 @@ int32_t join_plp_geno(int32_t argc, char **argv)
         error("Sample ID %s could not be found in the input file", sampID.c_str());
 
     // print the summary file
-    htsFile *wh = hts_open(outf.c_str(), outf.compare(outf.size()-3, 3, ".gz") == 0 ? "wz" : "w");
-    if (wh == NULL)
-        error("Failed to open %s", outf.c_str());
     hprintf(wh, "#Barcode\tVariant\tGenotype\tDepth\tnR\tnA\tnO\tAllele\tBQ\n");
 
     while (tr_plp.read_line())

@@ -170,6 +170,7 @@ int32_t cmd_pgen2tsv(int32_t argc, char **argv)
         error("Only one of --sample-file or --sample-list must be specified");
     if (outf.empty())
         error("Output file (--out) must be specified");
+    htsFile* wh = open_text_output(outf);
 
     // open the reader and load all samples
     PgenIdxReader reader;
@@ -192,9 +193,6 @@ int32_t cmd_pgen2tsv(int32_t argc, char **argv)
     }
     int32_t nsamps = reader.get_loaded_sample_count();
     notice("Number of samples to be included = %d", nsamps);
-
-    htsFile* wh = hts_open(outf.c_str(), outf.size() >= 3 && outf.compare(outf.size() - 3, 3, ".gz") == 0 ? "wz" : "w");
-    if (wh == NULL) error("Cannot open output file %s", outf.c_str());
 
     std::vector<int> altbuf;
     int64_t n_in = 0, n_out = 0;

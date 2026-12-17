@@ -81,6 +81,7 @@ nav:
     - pair-prs: tools/pair_prs.md
     - rect-assoc: tools/rect_assoc.md
     - region-assoc: tools/region_assoc.md
+    - region-assoc-twotraits: tools/region_assoc_twotraits.md
     - match-prs-pheno: tools/match_prs_pheno.md
     - match-prs-pheno methods: tools/match_prs_pheno_methods.md
     - match-plp-geno: tools/match_plp_geno.md

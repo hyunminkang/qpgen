@@ -154,7 +154,7 @@ about 3 s for the first trait.
 * `--susie` : Run SuSiE fine-mapping for each tested trait in the region (default: off). Without this flag only the marginal association file is written.
 * `--susie-L` : Maximum number of causal single effects (default: 10). Effectively capped at the number of variants in the region.
 * `--susie-max-iter` : Maximum number of IBSS iterations (default: 100).
-* `--susie-tol` : Convergence tolerance for the SuSiE objective (default: 1e-3). For `--unmappable-effects inf` and `ash`, which converge on PIPs (`inf`) or `alpha` (`ash`) rather than the ELBO, a default of 1e-4 is used instead, matching `susieR`.
+* `--susie-tol` : Convergence tolerance for the SuSiE objective (default: 1e-3). Standard SuSiE stops when the evidence lower bound (ELBO) changes by less than this value between two sweeps (an absolute change, as `susieR`). For `--unmappable-effects inf` and `ash`, which converge on PIPs (`inf`) or `alpha` (`ash`) rather than the ELBO, a default of 1e-4 is used instead, matching `susieR`.
 * `--susie-coverage` : Target coverage of the credible sets (default: 0.95).
 * `--susie-min-abs-corr` : Minimum purity, i.e. the minimum absolute pairwise correlation among the members of a credible set, required to report it (default: 0.5). Sets below this threshold are dropped, as are duplicate sets.
 * `--susie-no-standardize` : Do not standardize genotype columns to unit variance before fitting. Columns are still mean-centered.
@@ -214,8 +214,24 @@ are several times slower for regions with thousands of variants.
 The backend actually loaded is detected at run time. It is shown in `region-assoc --help` (under
 `--threads`) and logged as `SuSiE linear algebra: <backend> (threads: N)` when `inf`/`ash` runs.
 
-As in `susieR`, single effects whose estimated prior variance is ~0 (`V <= 1e-9`) are treated
-as inactive: they contribute neither to the reported PIPs nor to credible sets.
+Single effects whose estimated prior variance is ~0 are treated as inactive: they contribute
+neither to the reported PIPs nor to credible sets. For standard SuSiE the threshold is relative,
+`V <= 1e-9 × var(y)` per unit of the typical (median) genotype column scale, which is `susieR`'s
+`V <= 1e-9` for a trait of unit variance and standardized genotypes. `inf` and `ash` keep the
+absolute threshold `V <= 1e-9`.
+
+**Convergence and trait units (standard SuSiE).** Each sweep computes the ELBO at the residual
+variance used in that sweep, and the fit stops at the first sweep whose ELBO differs from the
+previous one by less than `--susie-tol`, within `--susie-max-iter` sweeps; as in `susieR`, the
+residual variance is not updated on the converging sweep. The prior variance of each single
+effect is estimated over a search interval derived from the data (from the largest
+`betahat_j^2 - s2_j` downward, on a log grid with each local maximum refined), not over a fixed
+range. Together with the relative inactivity threshold, this makes the results independent of the
+units of the phenotype: multiplying a trait by a constant leaves PIPs, `alpha`, credible sets and
+log Bayes factors unchanged and scales `mu` by that constant (`mu2` by its square), and a
+rescaling shifts the ELBO by a constant, so the fit stops at the same sweep. `tests/susie_coloc.R`
+(check `R1`) verifies this for `region-assoc --susie`. The prior-variance search of `inf` and
+`ash` is over a fixed range ([0, 1]) and is not unit-free.
 
 Two options exist for diagnostics, and are ignored unless `--unmappable-effects ash` is given:
 
@@ -228,7 +244,8 @@ Because a single effect shares one residual and one softmax across all variants,
 would contaminate the whole fit rather than just its own coefficient. `region-assoc` therefore
 zeroes out (and reports in the log) any variant column that is non-finite, monomorphic in the
 analyzed samples, or fully explained by the covariates after residualization. Such variants get
-zero prior weight, so their `alpha` and `pip` are 0, and the remaining variants are fit normally.
+zero prior weight, so their `alpha` and `pip` are 0 in the fit (the LBF file writes `NA` for them), and the
+remaining variants are fit normally.
 They still appear in the marginal association output.
 
 ## Covariate handling
@@ -352,9 +369,12 @@ in the region, whether or not it belongs to a credible set.
 * `region` : Analyzed region, formatted as `CHROM_BEG_END`
 * `n_region_vars` : Number of variants analyzed in this region (identical on every row of the file)
 * `af` : Alternative allele frequency
-* `pip` : Marginal posterior inclusion probability
+* `pip` : Marginal posterior inclusion probability; `NA` for a variant that could not be used in the fit (for example a constant genotype or a variant collinear with the covariates)
 * `theta` : Posterior mean unmappable effect on the standardized-genotype scale (equivalent to `susieR`'s `fit$theta`). **Present only with `--unmappable-effects inf` or `ash`.**
-* `lbf.L1` ... `lbf.L[L]` : Log Bayes factor of this variant under each single effect, where `L` is `min(--susie-L, number of variants)`
+* `lbf.L1` ... `lbf.L[L]` : Log Bayes factor of this variant under each single effect. `L` is always `--susie-L`, so the column count does not depend on the region. A column is `NA` for an effect that was not fitted (when the region has fewer usable variants than `--susie-L`) and on every row of an unusable variant.
+
+!!! note "Format change"
+    Earlier versions wrote `min(--susie-L, number of variants)` LBF columns and `pip` 0 for unusable variants. Readers that assumed either should be updated.
 
 ### `[out_prefix].suff.bin.gz` and `[out_prefix].rss.bin.gz` --- summary-data export for susieR
 

@@ -1,0 +1,1 @@
+#trait	variant	region	n_region_vars	af	pip	lbf.L1	lbf.L2	lbf.L3	lbf.L4	lbf.L5	lbf.L6	lbf.L7	lbf.L8	lbf.L9	lbf.L10

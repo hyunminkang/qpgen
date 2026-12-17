@@ -1,0 +1,1 @@
+#component	effect	variant	alpha	cs_size	coverage	purity	exposure	outcome	region	signal_type	signal_id	variant_prob_given_signal	conditional_effect	conditional_sd	REF	ALT	ALT_AF	MAF	ALT_AC	AN	n_genotyped	n_fit	marginal_beta_x	marginal_se_x	marginal_log10p_x	marginal_beta_y	marginal_se_y	marginal_log10p_y	geno_sd

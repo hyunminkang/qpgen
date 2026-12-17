@@ -57,27 +57,57 @@ int32_t cmd_pair_prs(int32_t argc, char **argv)
     pl.Status();
     const char table_delim = table_delimiter(space_delim);
 
-    // open the Plink file
-    MultiPgenIdxReader mpr;
-    if ( !listf.empty() ) { // list is provided
-        //notice("foo");
-        if ( pgenf.empty() && pivarf.empty() && psamf.empty() ) {
-            if ( !mpr.prep_pgen_list(listf.c_str()) ) {
-                error("Failed to prepare pgen files with the following list file: %s", listf.c_str());
+    if ( !listf.empty() && (!pgenf.empty() || !pivarf.empty() || !psamf.empty()) ) {
+        error("When --pgen-list is provided, --pgen, --pivar, and --psam should not be provided");
+    }
+    if ( listf.empty() && (pgenf.empty() || pivarf.empty() || psamf.empty()) ) {
+        error("When --pgen-list is not provided, --pgen, --pivar, and --psam should be provided");
+    }
+    htsFile* wf = open_text_output(outf + ".prs.tsv.gz");
+
+    // The pair-file header determines whether to write the SE matrix.
+    tsv_reader tr_pair(pairf.c_str());
+    tr_pair.delimiter = table_delim;
+    int32_t icol_pair_trait = -1;
+    int32_t icol_pair_variant = -1;
+    int32_t icol_pair_beta = -1;
+    int32_t icol_pair_se = -1;
+    if ( tr_pair.read_line() ) {
+        for(int32_t i = 0; i < tr_pair.nfields; ++i) {
+            if ( colname_pair_trait.compare(tr_pair.str_field_at(i)) == 0 ) {
+                icol_pair_trait = i;
+            }
+            else if ( colname_pair_variant.compare(tr_pair.str_field_at(i)) == 0 ) {
+                icol_pair_variant = i;
+            }
+            else if ( colname_pair_beta.compare(tr_pair.str_field_at(i)) == 0 ) {
+                icol_pair_beta = i;
+            }
+            else if ( colname_pair_se.compare(tr_pair.str_field_at(i)) == 0 ) {
+                icol_pair_se = i;
             }
         }
-        else {
-            error("When --list is provided, --pgen, --pivar, and --psam should not be provided");
+        if ( icol_pair_trait < 0 ) {
+            error("Cannot find column %s in the pair file %s", colname_pair_trait.c_str(), pairf.c_str());
+        }
+        if ( icol_pair_variant < 0 ) {
+            error("Cannot find column %s in the pair file %s", colname_pair_variant.c_str(), pairf.c_str());
+        }
+        if ( icol_pair_beta < 0 ) {
+            error("Cannot find column %s in the pair file %s", colname_pair_beta.c_str(), pairf.c_str());
         }
     }
-    else {
-        //notice("bar");
-        if ( pgenf.empty() || pivarf.empty() || psamf.empty() ) {
-            error("When --list is not provided, --pgen, --pivar, and --psam should be provided");
+    htsFile* wse = icol_pair_se >= 0 ? open_text_output(outf + ".se.tsv.gz") : NULL;
+
+    // open the Plink file
+    MultiPgenIdxReader mpr;
+    if ( !listf.empty() ) {
+        if ( !mpr.prep_pgen_list(listf.c_str()) ) {
+            error("Failed to prepare pgen files with the following list file: %s", listf.c_str());
         }
-        if ( !mpr.set_single_chunk_pgen(pgenf.c_str(), pivarf.c_str(), psamf.c_str()) ) {
-            error("Failed to add pgen files with the following files:\n%s\n%s\n%s", pgenf.c_str(), pivarf.c_str(), psamf.c_str());
-        }
+    }
+    else if ( !mpr.set_single_chunk_pgen(pgenf.c_str(), pivarf.c_str(), psamf.c_str()) ) {
+        error("Failed to add pgen files with the following files:\n%s\n%s\n%s", pgenf.c_str(), pivarf.c_str(), psamf.c_str());
     }
     mpr.set_jump_thres_bp(jump_thres_bp);
     mpr.set_icol_pivar_idx(icol_pivar_idx - 1); // convert to 0-based index
@@ -110,9 +140,7 @@ int32_t cmd_pair_prs(int32_t argc, char **argv)
     }
     //int32_t n_geno_samples = mpr.get_loaded_sample_count();
 
-    // read the variant-trait pair lists
-    tsv_reader tr_pair(pairf.c_str());
-    tr_pair.delimiter = table_delim;
+    // read the variant-trait pairs
     std::map<int32_t, std::map<cpra_t, std::pair<double, double> > > pair_map;
     std::map<int32_t, std::map<cpra_t, std::pair<double, double> > >::iterator pair_map_it;
     std::map<cpra_t, std::vector<int32_t> > var2traits;
@@ -122,62 +150,30 @@ int32_t cmd_pair_prs(int32_t argc, char **argv)
     notice("Reading the trait-variant pair sumstats from %s", pairf.c_str());
     int32_t n_pairs = 0;
 
-    int32_t icol_pair_trait = -1;
-    int32_t icol_pair_variant = -1;
-    int32_t icol_pair_beta = -1;
-    int32_t icol_pair_se = -1;
-    bool region_mode = false;
     while( tr_pair.read_line() ) {
-        if ( icol_pair_trait < 0 ) {
-            for(int32_t i = 0; i < tr_pair.nfields; ++i) {
-                if ( colname_pair_trait.compare(tr_pair.str_field_at(i)) == 0 ) {
-                    icol_pair_trait = i;
-                }
-                else if ( colname_pair_variant.compare(tr_pair.str_field_at(i)) == 0 ) {
-                    icol_pair_variant = i;
-                }
-                else if ( colname_pair_beta.compare(tr_pair.str_field_at(i)) == 0 ) {
-                    icol_pair_beta = i;
-                }
-                else if ( colname_pair_se.compare(tr_pair.str_field_at(i)) == 0 ) {
-                    icol_pair_se = i;
-                }
-            }
-            if ( icol_pair_trait < 0 ) {
-                error("Cannot find column %s in the pair file %s", colname_pair_trait.c_str(), pairf.c_str());
-            }
-            if ( icol_pair_variant < 0 ) {
-                error("Cannot find column %s in the pair file %s", colname_pair_variant.c_str(), pairf.c_str());
-            }
-            if ( icol_pair_beta < 0 ) {
-                error("Cannot find column %s in the pair file %s", colname_pair_beta.c_str(), pairf.c_str());
-            }
+        const char* var_id = tr_pair.str_field_at(icol_pair_variant);
+        const char* phe_id = tr_pair.str_field_at(icol_pair_trait);
+        double beta = tr_pair.double_field_at(icol_pair_beta);
+        double se = icol_pair_se < 0 ? 0 :tr_pair.double_field_at(icol_pair_se);
+
+        // check if trait already exists
+        int32_t phe_idx = -1;
+        if ( trait_id2idx.find(phe_id) == trait_id2idx.end() ) {
+            trait_id2idx[phe_id] = trait_ids.size();
+            trait_ids.push_back(phe_id);
+            phe_idx = trait_ids.size() - 1;
         }
         else {
-            const char* var_id = tr_pair.str_field_at(icol_pair_variant);
-            const char* phe_id = tr_pair.str_field_at(icol_pair_trait);
-            double beta = tr_pair.double_field_at(icol_pair_beta);
-            double se = icol_pair_se < 0 ? 0 :tr_pair.double_field_at(icol_pair_se);
-
-            // check if trait already exists
-            int32_t phe_idx = -1;
-            if ( trait_id2idx.find(phe_id) == trait_id2idx.end() ) {
-                trait_id2idx[phe_id] = trait_ids.size();
-                trait_ids.push_back(phe_id);
-                phe_idx = trait_ids.size() - 1;
-            } 
-            else {
-                phe_idx = trait_id2idx[phe_id];
-            }
-
-            cpra_t cpra(var_id);
-            var2traits[cpra].push_back(phe_idx);
-
-            // store the effect sizes
-            pair_map[phe_idx][cpra] = std::make_pair(beta, se);
-
-            ++n_pairs;
+            phe_idx = trait_id2idx[phe_id];
         }
+
+        cpra_t cpra(var_id);
+        var2traits[cpra].push_back(phe_idx);
+
+        // store the effect sizes
+        pair_map[phe_idx][cpra] = std::make_pair(beta, se);
+
+        ++n_pairs;
     }
     notice("Finished reading %d trait-variant pairs across %zu traits and %zu variants", n_pairs, trait_ids.size(), var2traits.size());
 
@@ -327,11 +323,6 @@ int32_t cmd_pair_prs(int32_t argc, char **argv)
     }
     notice("Processed all %zu variants: %d scored, %d not found, %d monomorphic", var2traits.size(), n_pass, n_skip, n_mono);
 
-    std::string out_prs = outf + ".prs.tsv.gz";
-    htsFile* wf = hts_open(out_prs.c_str(), "wz");
-    if ( wf == NULL ) {
-        error("Cannot open output file %s for writing", outf.c_str());
-    }
     // write the predicted PRS matrix in the format of Regenie phenotype files
     hprintf(wf, "FID\tIID");
     for(int32_t i=0; i < trait_ids.size(); ++i) {
@@ -356,35 +347,30 @@ int32_t cmd_pair_prs(int32_t argc, char **argv)
     }
     hts_close(wf); // close the output file
 
-    if ( icol_pair_se >= 0 ) {
-        std::string out_se = outf + ".se.tsv.gz";
-        htsFile* wf = hts_open(out_se.c_str(), "wz");
-        if ( wf == NULL ) {
-            error("Cannot open output file %s for writing", outf.c_str());
-        }
+    if ( wse ) {
         // write the predicted PRS matrix in the format of Regenie phenotype files
-        hprintf(wf, "FID\tIID");
+        hprintf(wse, "FID\tIID");
         for(int32_t i=0; i < trait_ids.size(); ++i) {
             if ( mask_any_present(i) ) {
-                hprintf(wf, "\t%s", trait_ids[i].c_str());
+                hprintf(wse, "\t%s", trait_ids[i].c_str());
             }
         }
-        hprintf(wf, "\n");
+        hprintf(wse, "\n");
         // write down the SE matrix
         for(int32_t i=0; i < n_geno_samples; ++i) {
             const plink_samp_t& samp = mpr.get_loaded_sample(i);
-            hprintf(wf, "%s\t%s", samp.famID.empty() ? samp.indID.c_str() : samp.famID.c_str(), samp.indID.c_str());
+            hprintf(wse, "%s\t%s", samp.famID.empty() ? samp.indID.c_str() : samp.famID.c_str(), samp.indID.c_str());
             for(int32_t j=0; j < trait_ids.size(); ++j) {
                 if ( count_mat(i, j) > 0 ) {
-                    hprintf(wf, "\t%.5g", sqrt(var_mat(i, j)));
+                    hprintf(wse, "\t%.5g", sqrt(var_mat(i, j)));
                 }
                 else if ( mask_any_present(j) ) {
-                    hprintf(wf, "\tNA");
+                    hprintf(wse, "\tNA");
                 }
             }
-            hprintf(wf, "\n");
+            hprintf(wse, "\n");
         }
-        hts_close(wf); // close the output file
+        hts_close(wse); // close the output file
     }
     notice("Analysis finished");
     return 0;

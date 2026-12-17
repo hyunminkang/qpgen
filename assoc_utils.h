@@ -153,6 +153,7 @@ public:
     bool rint_before_adj; // Perform rank-based inverse normal transformation before covariate adjustment
     bool rint_after_adj;  // Perform rank-based inverse normal transformation after covariate adjustment
     bool geno_chunk_done; // true once the current region has been fully streamed
+    std::string geno_chunk_chrom; // chromosome of the region being streamed; empty when no region was given
     double min_af; // minimum allele frequency for filtering variants
     double max_af; // maximum allele frequency for filtering variants
     double min_ac; // minimum allele count for filtering variants
@@ -185,6 +186,11 @@ public:
     // true when the phenotype was transformed after the covariate adjustment (--rint-after-adj
     // or LOCO), so it is no longer orthogonal to the covariates (see pheno_cov_rss()).
     bool pheno_transformed_after_cov;
+    // Sums of squares of the phenotype columns before the covariate adjustment or centering
+    // (uncentered; after --rint-before-adj) and right after it (before LOCO and
+    // --rint-after-adj). A column whose second value is at rounding level of the first is
+    // constant or a linear combination of the covariates. Set by load_pheno_cov_matrices().
+    Eigen::RowVectorXd pheno_ss_raw, pheno_ss_adj;
 
     // Residual sums of squares of the columns of Y (analyzed phenotypes, in any trait order or
     // subset) on [1, C]. The Wald tests use them in place of y'y so that they equal the OLS fit

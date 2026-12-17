@@ -4,6 +4,7 @@
 #include "qgenlib/phred_helper.h"
 #include "qgenlib/hts_utils.h"
 #include "qpgen.h"
+#include "qpgen_utils.h"
 #include <cmath>
 
 int32_t cmd_geno2tsv(int32_t argc, char **argv)
@@ -31,7 +32,7 @@ int32_t cmd_geno2tsv(int32_t argc, char **argv)
     LONG_STRING_PARAM("sample-file", &sampf, "File containing the list of samples to be included (optional)")
 
     LONG_PARAM_GROUP("Output options", NULL)
-    LONG_STRING_PARAM("out", &outf, "Output prefix")
+    LONG_STRING_PARAM("out", &outf, "Output file (use .gz suffix for bgzipped output)")
     LONG_PARAM("sparse", &sparse, "Output sparse representation [IDX]:[GENO] instead of full genotypes")
     //LONG_PARAM("dosage", &dosage, "Output dosage instead of genotypes (default: genotypes). Only available for PGEN format")
     END_LONG_PARAMS();
@@ -47,7 +48,8 @@ int32_t cmd_geno2tsv(int32_t argc, char **argv)
         error("Only one of --sample-file or --sample-list must be specified");
 
     if (outf.empty())
-        error("Output prefix (--out) must be specified");
+        error("Output file (--out) must be specified");
+    htsFile* wh = open_text_output(outf);
 
     // open the Plink file
     PlinkReader pr;
@@ -93,7 +95,6 @@ int32_t cmd_geno2tsv(int32_t argc, char **argv)
     // Read the pileup variants and identify the variant IDs
     notice("Loading the variant list from %s", varf.c_str());
     tsv_reader tr_var(varf.c_str());
-    htsFile *wh = hts_open(outf.c_str(), outf.compare(outf.size() - 3, 3, ".gz", 3) == 0 ? "wz" : "w");
     bool has_header = false;
     uint32_t nlines = 0;
     while (tr_var.read_line())

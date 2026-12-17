@@ -1,0 +1,1 @@
+#name	weight	var_trait1	cov_12	var_trait2
